@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { projectLabel, type Material, type Project, type PurchaseStatus, type SpecGroup, type SpecRow, type RowList } from "@/lib/model";
-import { findMaterial, money } from "@/lib/materials";
+import { bySubgroup, findMaterial, money, rowSubgroup, sectionTitle } from "@/lib/materials";
 import { frozenNote, pricedData } from "@/lib/prices";
 import { addSpecRow, removeSpecRow, setPurchase, updateSpecRow, useProjectAccess, useSpecAccess, useWeekData } from "@/lib/week-store";
 import { estimateLocked } from "@/lib/rules";
@@ -92,6 +92,7 @@ export function ProjectSpec({ project, list = "spec" }: { project: Project; list
           units={data.units}
           materials={pricedData(data, project).materials.filter((m) => m.groupId === group.id)}
           rows={allRows.filter((row) => row.groupId === group.id)}
+          subgroupOf={(row) => rowSubgroup(data.materials, row)}
           canEdit={canEdit}
           list={list}
           purchase={purchase}
@@ -107,6 +108,7 @@ function GroupBlock({
   units,
   materials,
   rows,
+  subgroupOf,
   canEdit,
   list,
   purchase,
@@ -116,12 +118,15 @@ function GroupBlock({
   units: string[];
   materials: Material[];
   rows: SpecRow[];
+  subgroupOf: (row: SpecRow) => string | null;
   canEdit: boolean;
   list: RowList;
   purchase: { canMark: boolean } | null;
 }) {
   if (!canEdit && rows.length === 0) return null;
   const listId = `materials-${group.id}`;
+  // Підгрупи (з довідника за назвою) лише впорядковують рядки й дають підзаголовки.
+  const sections = bySubgroup(group, rows, subgroupOf);
   // У кошторисі видно вартість групи за цінами довідника.
   const groupCost =
     list === "estimate"
@@ -159,7 +164,14 @@ function GroupBlock({
             </thead>
           )}
           <tbody>
-            {rows.map((row) => (
+            {sections.map(({ subgroup, items }) => (
+            <Fragment key={subgroup?.id ?? "rest"}>
+            {sectionTitle(group, subgroup) && (
+              <tr className="border-t border-line">
+                <td colSpan={6} className="px-2 pb-0.5 pt-2 text-xs font-medium text-accent-ink print:text-black">{sectionTitle(group, subgroup)}</td>
+              </tr>
+            )}
+            {items.map((row) => (
               <Fragment key={row.id}>
               {list === "estimate" && (
                 // На телефоні назва й примітка — окремим рядком над числами.
@@ -194,6 +206,8 @@ function GroupBlock({
               </tr>
               </Fragment>
             ))}
+            </Fragment>
+            ))}
           </tbody>
         </table>
       )}
@@ -205,7 +219,12 @@ function GroupBlock({
             {materials.map((m) => <option key={`${m.id}|${m.name}`} value={m.name} label={m.maker || undefined} />)}
           </datalist>
           {list === "estimate" && <EstimateHeader />}
-          {rows.map((row) => (
+          {sections.map(({ subgroup, items }) => (
+            <Fragment key={subgroup?.id ?? "rest"}>
+            {sectionTitle(group, subgroup) && (
+              <p className="pt-1 text-xs font-medium text-accent-ink">{sectionTitle(group, subgroup)}</p>
+            )}
+            {items.map((row) => (
             <EditRow
               key={row.id}
               projectId={project.id}
@@ -216,6 +235,8 @@ function GroupBlock({
               list={list}
               purchase={purchase}
             />
+          ))}
+            </Fragment>
           ))}
           <AddRow project={project} group={group} units={units} materials={materials} listId={listId} list={list} />
         </div>

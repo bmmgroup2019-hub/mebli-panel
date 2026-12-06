@@ -1,5 +1,5 @@
 // Допоміжне для довідника матеріалів: формати чисел, пошук.
-import { type Material } from "./model";
+import { type Material, type SpecGroup, type Subgroup } from "./model";
 
 export const money = (value: number) =>
   `${value.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} грн`;
@@ -44,4 +44,29 @@ export function matches(material: Material, query: string) {
 export function parseNumber(value: string) {
   const number = Number(value.replace(",", ".").replace(/\s/g, ""));
   return value.trim() === "" || !Number.isFinite(number) || number < 0 ? null : number;
+}
+
+/**
+ * Розбити записи групи за підгрупами в порядку групи. Без підгруп у групі — один розділ без заголовка (subgroup null).
+ * Записи без підгрупи (або не з довідника) — останнім розділом «Інше». Порядок усередині розділу зберігається.
+ */
+export function bySubgroup<T>(group: SpecGroup, items: T[], subgroupOf: (item: T) => string | null | undefined) {
+  if (group.subgroups.length === 0) return items.length ? [{ subgroup: null as Subgroup | null, items }] : [];
+  const known = new Set(group.subgroups.map((s) => s.id));
+  const sections: { subgroup: Subgroup | null; items: T[] }[] = group.subgroups.map((subgroup) => ({
+    subgroup,
+    items: items.filter((item) => subgroupOf(item) === subgroup.id),
+  }));
+  sections.push({ subgroup: null, items: items.filter((item) => !known.has(subgroupOf(item) ?? "")) });
+  return sections.filter((section) => section.items.length > 0);
+}
+
+/** Назва розділу: підгрупа або «Інше», якщо в групі є підгрупи; null — заголовок не потрібен. */
+export const sectionTitle = (group: SpecGroup, subgroup: Subgroup | null) =>
+  subgroup ? subgroup.name : group.subgroups.length ? "Інше" : null;
+
+/** Підгрупа рядка кошторису чи специфікації — з матеріалу довідника за групою й назвою. */
+export function rowSubgroup(materials: Material[], row: { groupId: string; name: string }) {
+  const name = row.name.trim().toLowerCase();
+  return materials.find((m) => m.groupId === row.groupId && m.name.trim().toLowerCase() === name)?.subgroupId ?? null;
 }

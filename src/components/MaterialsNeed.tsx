@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { rowsWord } from "@/lib/materials";
+import { Fragment, useState } from "react";
+import { bySubgroup, rowSubgroup, rowsWord, sectionTitle } from "@/lib/materials";
 import { type Project } from "@/lib/model";
 import { useSeesOffice, useWeekData } from "@/lib/week-store";
 import { specReady } from "@/lib/rules";
@@ -116,8 +116,11 @@ export function MaterialsNeed() {
       {groups.map(({ group, list }) => (
         <section key={group.id} className="grid gap-1.5">
           <h2 className="font-semibold">{group.name}</h2>
+          {bySubgroup(group, list, (need) => rowSubgroup(data.materials, need)).map(({ subgroup, items }) => (
+          <Fragment key={subgroup?.id ?? "rest"}>
+          {sectionTitle(group, subgroup) && <h3 className="pt-1 text-xs font-medium text-accent-ink">{sectionTitle(group, subgroup)}</h3>}
           <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
-            {list.map((need) => (
+            {items.map((need) => (
               <li key={`${need.name}|${need.unit}`} className="grid gap-0.5 px-3 py-2 text-sm">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0">{need.name}</span>
@@ -134,6 +137,8 @@ export function MaterialsNeed() {
               </li>
             ))}
           </ul>
+          </Fragment>
+          ))}
         </section>
       ))}
     </>

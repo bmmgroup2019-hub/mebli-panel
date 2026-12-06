@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { parseNumber } from "@/lib/materials";
-import { type StagePay, type WeekData } from "@/lib/model";
-import { addMaker, addSpecGroup, addUnit, addWork, removeMaker, removeSpecGroup, removeUnit, removeWork, renameMaker, updateSpecGroup, updatePricing, updateStage, updateWork } from "@/lib/week-store";
+import { type SpecGroup, type StagePay, type WeekData } from "@/lib/model";
+import { addMaker, addSpecGroup, addSubgroup, addUnit, addWork, moveSubgroup, removeMaker, removeSpecGroup, removeSubgroup, removeUnit, removeWork, renameMaker, renameSubgroup, updateSpecGroup, updatePricing, updateStage, updateWork } from "@/lib/week-store";
 import { field as input, button } from "../ui";
 
 
@@ -97,7 +97,7 @@ function AddForm({ label, onAdd }: { label: string; onAdd: (name: string) => boo
         if (name && onAdd(name)) form.reset();
       }}
     >
-      <input name="name" aria-label={label} placeholder={label} className={input} />
+      <input name="name" aria-label={label} placeholder={label.split(":")[0]} className={input} />
       <button type="submit" className={button}>Додати</button>
     </form>
   );
@@ -142,29 +142,34 @@ function Groups({ data, onError }: Props) {
     data.projects.reduce((sum, project) => sum + project.spec.filter((row) => row.groupId === groupId).length, 0);
   return (
     <div className="grid gap-2">
-      <p className="text-sm text-ink-2">Групи матеріалів і специфікації.</p>
+      <p className="text-sm text-ink-2">
+        Групи матеріалів і специфікації. Підгрупи (напр. «Завіси», «Напрямні» у «Фурнітурі») лише впорядковують матеріали в
+        довіднику, кошторисі, специфікації й закупці; на суми не впливають.
+      </p>
       <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
         {data.specGroups.map((group) => {
           const count = data.materials.filter((m) => m.groupId === group.id).length;
           return (
-            <NameRow
-              key={group.id}
-              name={group.name}
-              label="Назва групи"
-              note={countLabel(count)}
-              onRename={(name) => {
-                const saved = updateSpecGroup(group.id, { name });
-                onError(saved ? "" : "Така група вже є.");
-                return saved;
-              }}
-              onRemove={() =>
-                onError(
-                  removeSpecGroup(group.id)
-                    ? ""
-                    : `У групі «${group.name}» є матеріали: у довіднику ${count}, у специфікаціях ${inSpecs(group.id)}.`,
-                )
-              }
-            />
+            <Fragment key={group.id}>
+              <NameRow
+                name={group.name}
+                label="Назва групи"
+                note={countLabel(count)}
+                onRename={(name) => {
+                  const saved = updateSpecGroup(group.id, { name });
+                  onError(saved ? "" : "Така група вже є.");
+                  return saved;
+                }}
+                onRemove={() =>
+                  onError(
+                    removeSpecGroup(group.id)
+                      ? ""
+                      : `У групі «${group.name}» є матеріали: у довіднику ${count}, у специфікаціях ${inSpecs(group.id)}.`,
+                  )
+                }
+              />
+              <Subgroups data={data} group={group} onError={onError} />
+            </Fragment>
           );
         })}
       </ul>
@@ -177,6 +182,65 @@ function Groups({ data, onError }: Props) {
         }}
       />
     </div>
+  );
+}
+
+/** Підгрупи групи: перейменувати, переставити, прибрати (матеріали лишаються в групі без підгрупи), додати. */
+function Subgroups({ data, group, onError }: Props & { group: SpecGroup }) {
+  const list = group.subgroups;
+  const iconButton = "px-1.5 text-ink-2 hover:text-ink disabled:opacity-30";
+  return (
+    <li className="p-2 pt-0 pl-6">
+      <details open={list.length > 0} className="group/sub text-sm">
+        <summary className="cursor-pointer py-1 text-xs text-ink-2">
+          Підгрупи{list.length > 0 && `: ${list.length}`}
+        </summary>
+        <div className="grid gap-1.5 border-l border-line pl-3">
+          {list.map((subgroup, index) => {
+            const count = data.materials.filter((m) => m.groupId === group.id && m.subgroupId === subgroup.id).length;
+            return (
+              <div key={subgroup.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-center gap-1">
+                <input
+                  aria-label={`Назва підгрупи: ${group.name}`}
+                  key={String(subgroup.name)} defaultValue={subgroup.name}
+                  className={input}
+                  onBlur={(event) => {
+                    const next = event.target.value.trim();
+                    if (next === subgroup.name) return;
+                    const saved = next !== "" && renameSubgroup(group.id, subgroup.id, next);
+                    if (!saved) event.target.value = subgroup.name;
+                    onError(next !== "" && !saved ? "Така підгрупа в групі вже є." : "");
+                  }}
+                />
+                <span className="whitespace-nowrap px-1 text-xs text-ink-2">{count}</span>
+                <button type="button" aria-label={`Вище: ${subgroup.name}`} disabled={index === 0} className={iconButton} onClick={() => moveSubgroup(group.id, subgroup.id, -1)}>↑</button>
+                <button type="button" aria-label={`Нижче: ${subgroup.name}`} disabled={index === list.length - 1} className={iconButton} onClick={() => moveSubgroup(group.id, subgroup.id, 1)}>↓</button>
+                <button
+                  type="button"
+                  aria-label={`Прибрати підгрупу: ${subgroup.name}`}
+                  className={iconButton}
+                  onClick={() => {
+                    if (count && !window.confirm(`Прибрати підгрупу «${subgroup.name}»? Її матеріали (${count}) лишаться в групі «${group.name}» без підгрупи.`)) return;
+                    removeSubgroup(group.id, subgroup.id);
+                    onError("");
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })}
+          <AddForm
+            label={`Нова підгрупа: ${group.name}`}
+            onAdd={(name) => {
+              const added = addSubgroup(group.id, name);
+              onError(added ? "" : "Така підгрупа в групі вже є.");
+              return added;
+            }}
+          />
+        </div>
+      </details>
+    </li>
   );
 }
 

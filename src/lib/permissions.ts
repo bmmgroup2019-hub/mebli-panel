@@ -74,8 +74,14 @@ export const GUARDS: Record<string, Guard> = {
 
   // Налаштування довідника матеріалів (групи, одиниці, виробники): адміністратор і менеджери.
   addSpecGroup: office,
-  updateSpecGroup: office,
+  // Групу лише перейменовують; підгрупи — окремими діями.
+  updateSpecGroup: (data, user, id, fields) =>
+    office(data, user) && Boolean(fields) && typeof fields === "object" && Object.keys(fields).every((key) => key === "name") && isText(fields.name),
   removeSpecGroup: office,
+  addSubgroup: (data, user, groupId, name) => office(data, user) && isText(groupId) && isText(name) && name.trim() !== "",
+  renameSubgroup: (data, user, groupId, id, name) => office(data, user) && isText(groupId) && isText(id) && isText(name) && name.trim() !== "",
+  moveSubgroup: (data, user, groupId, id, delta) => office(data, user) && isText(groupId) && isText(id) && (delta === -1 || delta === 1),
+  removeSubgroup: (data, user, groupId, id) => office(data, user) && isText(groupId) && isText(id),
   addUnit: office,
   removeUnit: office,
   addMaker: office,

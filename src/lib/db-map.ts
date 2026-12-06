@@ -26,12 +26,12 @@ export function toDb(data: WeekData): DbTables {
     stages: data.stages.map((s, position) => ({ id: s.id, position, label: s.label, hint: s.hint, creates_spec: s.createsSpec, pay: s.pay })),
     issue_types: data.issueTypes.map((t) => ({ id: t.id, name: t.name })),
     refusal_reasons: data.refusalReasons.map((r) => ({ id: r.id, name: r.name })),
-    spec_groups: data.specGroups.map((g) => ({ id: g.id, name: g.name })),
+    spec_groups: data.specGroups.map((g) => ({ id: g.id, name: g.name, subgroups: g.subgroups })),
     units: data.units.map((id) => ({ id })),
     makers: data.makers.map((id) => ({ id })),
     works: data.works.map((w) => ({ id: w.id, name: w.name, unit: w.unit, stage_id: w.stageId, price: w.price })),
     materials: data.materials.map((m) => ({
-      id: m.id, group_id: m.groupId, name: m.name, maker: m.maker, unit: m.unit, price: m.price, work_id: m.workId, article: m.article,
+      id: m.id, group_id: m.groupId, subgroup_id: m.subgroupId, name: m.name, maker: m.maker, unit: m.unit, price: m.price, work_id: m.workId, article: m.article,
     })),
     settings: [{
       id: "main",
@@ -194,11 +194,11 @@ export function fromDb(db: Loaded): WeekData {
     issueTypes: (db.issue_types as Loaded[]).map((t) => ({ id: t.id, name: t.name })),
     refusalReasons: (db.refusal_reasons as Loaded[]).map((r) => ({ id: r.id, name: r.name })),
     payouts: (db.payouts as Loaded[]).map((p) => ({ id: p.id, personId: p.person_id, date: p.date, amount: p.amount, note: p.note })),
-    specGroups: (db.spec_groups as Loaded[]).map((g) => ({ id: g.id, name: g.name })),
+    specGroups: (db.spec_groups as Loaded[]).map((g) => ({ id: g.id, name: g.name, subgroups: g.subgroups ?? [] })),
     units: (db.units as Loaded[]).map((u) => u.id),
     makers: (db.makers as Loaded[]).map((m) => m.id),
     materials: (db.materials as Loaded[]).map((m) => ({
-      id: m.id, groupId: m.group_id, name: m.name, maker: m.maker, unit: m.unit, price: m.price, workId: m.work_id, article: m.article,
+      id: m.id, groupId: m.group_id, subgroupId: m.subgroup_id ?? null, name: m.name, maker: m.maker, unit: m.unit, price: m.price, workId: m.work_id, article: m.article,
     })),
     works: (db.works as Loaded[]).map((w) => ({ id: w.id, name: w.name, unit: w.unit, stageId: w.stage_id, price: w.price })),
     pricing: settings

@@ -2,7 +2,7 @@
 // (перевірка прав — permissions.ts, остаточний результат, запис у базу). Тому дії — лише над даними,
 // без мережі: де саме лежать дані, задає setActionTarget (браузер) або runAction (сервер).
 import { mondayOf, todayIso, formatDate } from "./dates";
-import { type ChangeNote, type Client, type Company, EMPTY_DETAILS, type Extra, type Material, type Person, type Pricing, type ProductKind, type Project, projectLabel, type PurchaseStatus, type RowList, type SpecGroup, type SpecRow, type Stage, type StageId, type WeekData, type Work, type WorkItem } from "./model";
+import { type ChangeNote, type Client, type Company, EMPTY_DETAILS, type Extra, type Material, type Person, type Pricing, type ProductKind, type Project, projectLabel, type PurchaseStatus, type RowList, type SpecGroup, type SpecRow, type Stage, type Subgroup, type StageId, type WeekData, type Work, type WorkItem } from "./model";
 import { assigneeOf, blockedReason, canRefuse, canReopen, estimateLocked, isFinished, isIntake, itemsOfWeek, nextProjectNumber } from "./rules";
 import { seed } from "./seed";
 import { newId, recordIds, replayIds, sameName } from "./util";
@@ -328,7 +328,7 @@ export const updatePricing = action("updatePricing", function (fields: Partial<P
 export const addSpecGroup = action("addSpecGroup", function (name: string) {
   const current = read();
   if (current.specGroups.some((g) => sameName(g.name, name))) return false;
-  write({ ...current, specGroups: [...current.specGroups, { id: newId(), name }] });
+  write({ ...current, specGroups: [...current.specGroups, { id: newId(), name, subgroups: [] }] });
   return true;
 });
 
@@ -339,6 +339,56 @@ export const updateSpecGroup = action("updateSpecGroup", function (id: string, f
   if (name && current.specGroups.some((g) => g.id !== id && sameName(g.name, name))) return false;
   write({ ...current, specGroups: current.specGroups.map((g) => (g.id === id ? { ...g, ...fields } : g)) });
   return true;
+});
+
+/** Змінити підгрупи групи; матеріали прибраних підгруп лишаються в групі без підгрупи. */
+function writeSubgroups(groupId: string, change: (list: Subgroup[]) => Subgroup[]) {
+  const current = read();
+  const group = current.specGroups.find((g) => g.id === groupId);
+  if (!group) return;
+  const subgroups = change(group.subgroups);
+  const kept = new Set(subgroups.map((s) => s.id));
+  write({
+    ...current,
+    specGroups: current.specGroups.map((g) => (g.id === groupId ? { ...g, subgroups } : g)),
+    materials: current.materials.map((m) =>
+      m.groupId === groupId && m.subgroupId && !kept.has(m.subgroupId) ? { ...m, subgroupId: null } : m,
+    ),
+  });
+}
+
+const subgroupTaken = (groupId: string, name: string, exceptId?: string) =>
+  Boolean(read().specGroups.find((g) => g.id === groupId)?.subgroups.some((s) => s.id !== exceptId && sameName(s.name, name)));
+
+/** Нова підгрупа стає останньою. false, якщо така вже є в групі. */
+export const addSubgroup = action("addSubgroup", function (groupId: string, name: string) {
+  if (subgroupTaken(groupId, name)) return false;
+  writeSubgroups(groupId, (list) => [...list, { id: newId(), name }]);
+  return true;
+});
+
+/** false, якщо така підгрупа вже є в групі. */
+export const renameSubgroup = action("renameSubgroup", function (groupId: string, id: string, name: string) {
+  if (subgroupTaken(groupId, name, id)) return false;
+  writeSubgroups(groupId, (list) => list.map((s) => (s.id === id ? { ...s, name } : s)));
+  return true;
+});
+
+/** Переставити підгрупу на одну позицію: -1 вище, 1 нижче. */
+export const moveSubgroup = action("moveSubgroup", function (groupId: string, id: string, delta: -1 | 1) {
+  writeSubgroups(groupId, (list) => {
+    const next = [...list];
+    const from = next.findIndex((s) => s.id === id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= next.length) return list;
+    [next[from], next[to]] = [next[to], next[from]];
+    return next;
+  });
+});
+
+/** Матеріали підгрупи лишаються в групі, без підгрупи. */
+export const removeSubgroup = action("removeSubgroup", function (groupId: string, id: string) {
+  writeSubgroups(groupId, (list) => list.filter((s) => s.id !== id));
 });
 
 /** false, якщо в групі є матеріали довідника або специфікацій: інакше вони зникли б. */
@@ -442,12 +492,16 @@ function checkMaterial(fields: Omit<Material, "id">, exceptId?: string): { error
   return { article: own };
 }
 
+/** Підгрупа матеріалу, лише якщо вона є в його групі (після зміни групи стара підгрупа скидається). */
+const ownSubgroup = (fields: Pick<Material, "groupId" | "subgroupId">) =>
+  read().specGroups.find((g) => g.id === fields.groupId)?.subgroups.some((s) => s.id === fields.subgroupId) ? fields.subgroupId : null;
+
 /** Текст помилки або null, якщо матеріал додано. */
 export const addMaterial = action("addMaterial", function (fields: Omit<Material, "id">) {
   const checked = checkMaterial(fields);
   if ("error" in checked) return checked.error;
   const current = read();
-  write({ ...current, materials: [...current.materials, { ...fields, article: checked.article, id: newId() }] });
+  write({ ...current, materials: [...current.materials, { ...fields, subgroupId: ownSubgroup(fields), article: checked.article, id: newId() }] });
   return null;
 });
 
@@ -459,7 +513,7 @@ export const updateMaterial = action("updateMaterial", function (id: string, fie
   const next = { ...material, ...fields };
   const checked = checkMaterial(next, id);
   if ("error" in checked) return checked.error;
-  write({ ...current, materials: current.materials.map((m) => (m.id === id ? { ...next, article: checked.article } : m)) });
+  write({ ...current, materials: current.materials.map((m) => (m.id === id ? { ...next, subgroupId: ownSubgroup(next), article: checked.article } : m)) });
   return null;
 });
 

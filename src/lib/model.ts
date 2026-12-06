@@ -17,8 +17,14 @@ export type Work = { id: string; name: string; unit: string; stageId: StageId; p
 
 export type StageStatus = "todo" | "wip" | "done";
 
-/** Група специфікації. Одиниць у групи немає: одиницю вибирають у кожному рядку. */
-export type SpecGroup = { id: string; name: string };
+/** Підгрупа матеріалів (напр. «Завіси» у «Фурнітурі»): лише для впорядкування, на розрахунки не впливає. */
+export type Subgroup = { id: string; name: string };
+
+/**
+ * Група специфікації. Одиниць у групи немає: одиницю вибирають у кожному рядку.
+ * subgroups — підгрупи в порядку показу (порожньо — без підгруп).
+ */
+export type SpecGroup = { id: string; name: string; subgroups: Subgroup[] };
 
 /** Стан закупки рядка специфікації: замовлено або куплено (порожньо — ще ні). */
 export type PurchaseStatus = "ordered" | "bought";
@@ -94,6 +100,8 @@ export type Project = {
 export type Material = {
   id: string;
   groupId: string;
+  /** Підгрупа зі списку групи або null — без підгрупи. Рядки кошторису й специфікації беруть її з довідника за назвою. */
+  subgroupId: string | null;
   name: string;
   maker: string;
   unit: string;

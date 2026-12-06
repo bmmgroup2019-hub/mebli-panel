@@ -25,12 +25,20 @@ export const MOCK_WORKS: Work[] = [
 export const MOCK_UNITS = ["м²", "лист", "пог. м", "шт", "компл."];
 
 export const MOCK_SPEC_GROUPS: SpecGroup[] = [
-  { id: "boards", name: "Плитний матеріал" },
-  { id: "edging", name: "Крайка" },
-  { id: "facade", name: "Фасадний матеріал" },
-  { id: "countertop", name: "Стільниця" },
-  { id: "fasteners", name: "Кріплення" },
-  { id: "hardware", name: "Фурнітура" },
+  { id: "boards", name: "Плитний матеріал", subgroups: [] },
+  { id: "edging", name: "Крайка", subgroups: [] },
+  { id: "facade", name: "Фасадний матеріал", subgroups: [] },
+  { id: "countertop", name: "Стільниця", subgroups: [] },
+  { id: "fasteners", name: "Кріплення", subgroups: [] },
+  // Підгрупи фурнітури — за словами користувача 2026-12-06.
+  { id: "hardware", name: "Фурнітура", subgroups: [
+    { id: "hinges", name: "Завіси" },
+    { id: "runners", name: "Направляючі" },
+    { id: "legs", name: "Опори" },
+    { id: "profiles", name: "Профілі" },
+    { id: "dryers", name: "Сушки та карго" },
+    { id: "rails", name: "Труби та вішаки" },
+  ] },
 ];
 
 /** Виробники матеріалів прикладу. */
@@ -86,6 +94,7 @@ export const MOCK_MATERIALS: Material[] = (
 ).map(([groupId, name, maker, unit, price], index) => ({
   id: `m${index}`,
   groupId,
+  subgroupId: groupId !== "hardware" ? null : name.startsWith("Завіса") ? "hinges" : name.startsWith("Напрямні") ? "runners" : null,
   name,
   maker,
   unit,

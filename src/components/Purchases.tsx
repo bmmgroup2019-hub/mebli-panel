@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { amount, findMaterial, money, rowsWord } from "@/lib/materials";
+import { Fragment, useState } from "react";
+import { amount, bySubgroup, findMaterial, money, rowSubgroup, rowsWord, sectionTitle } from "@/lib/materials";
 import { type Project, type PurchaseStatus, type SpecRow, type WeekData } from "@/lib/model";
 import { setPurchaseMany, useCurrentUser, useWeekData } from "@/lib/week-store";
 import { clientOf, projectAccess, specReady } from "@/lib/rules";
@@ -247,8 +247,11 @@ function ByMaterial({ lines, mark }: { lines: Line[]; mark: MarkFn }) {
       {groups.map(({ group, items }) => (
         <section key={group.id} className="grid gap-1.5">
           <h2 className="font-semibold">{group.name}</h2>
+          {bySubgroup(group, items, (list) => rowSubgroup(data.materials, list[0].row)).map(({ subgroup, items: section }) => (
+          <Fragment key={subgroup?.id ?? "rest"}>
+          {sectionTitle(group, subgroup) && <h3 className="pt-1 text-xs font-medium text-accent-ink">{sectionTitle(group, subgroup)}</h3>}
           <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
-            {items.map((list) => {
+            {section.map((list) => {
               const first = list[0];
               return (
                 <li key={`${first.row.groupId}|${first.row.name}|${first.unit}`} className={`grid gap-2 border-l-4 px-4 py-3 text-sm ${TONE[overall(list)].stripe}`}>
@@ -284,6 +287,8 @@ function ByMaterial({ lines, mark }: { lines: Line[]; mark: MarkFn }) {
               );
             })}
           </ul>
+          </Fragment>
+          ))}
         </section>
       ))}
     </>
@@ -296,6 +301,13 @@ function ByProject({ lines, mark, data }: { lines: Line[]; mark: MarkFn; data: W
   for (const line of lines) byProject.set(line.project.id, [...(byProject.get(line.project.id) ?? []), line]);
   const groupName = (id: string) => data.specGroups.find((group) => group.id === id)?.name ?? "";
   const groupOrder = (id: string) => data.specGroups.findIndex((group) => group.id === id);
+  // Підгрупа рядка з довідника: у підписі після групи й для порядку (без підгрупи — у кінці групи).
+  const subgroupOf = (line: Line) => {
+    const group = data.specGroups.find((g) => g.id === line.row.groupId);
+    const id = rowSubgroup(data.materials, line.row);
+    const index = group?.subgroups.findIndex((s) => s.id === id) ?? -1;
+    return { name: index >= 0 ? group!.subgroups[index].name : "", order: index >= 0 ? index : Infinity };
+  };
 
   return (
     <>
@@ -303,7 +315,10 @@ function ByProject({ lines, mark, data }: { lines: Line[]; mark: MarkFn; data: W
         const project = list[0].project;
         const client = clientOf(data, project);
         const sorted = [...list].sort(
-          (a, b) => groupOrder(a.row.groupId) - groupOrder(b.row.groupId) || a.row.name.localeCompare(b.row.name, "uk"),
+          (a, b) =>
+            groupOrder(a.row.groupId) - groupOrder(b.row.groupId) ||
+            (subgroupOf(a).order === subgroupOf(b).order ? 0 : subgroupOf(a).order < subgroupOf(b).order ? -1 : 1) ||
+            a.row.name.localeCompare(b.row.name, "uk"),
         );
         return (
           <section key={project.id} className="grid gap-1.5">
@@ -324,7 +339,7 @@ function ByProject({ lines, mark, data }: { lines: Line[]; mark: MarkFn; data: W
                     <span className="min-w-0">
                       {line.row.name}
                       <span className="text-xs text-ink-2">
-                        {line.article && <> · арт. <span className="tabular-nums">{line.article}</span></>} · {groupName(line.row.groupId)}
+                        {line.article && <> · арт. <span className="tabular-nums">{line.article}</span></>} · {groupName(line.row.groupId)}{subgroupOf(line).name && <> · {subgroupOf(line).name}</>}
                       </span>
                     </span>
                     <span className="shrink-0 font-semibold tabular-nums">

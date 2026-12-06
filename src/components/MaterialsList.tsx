@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { matches, money } from "@/lib/materials";
+import { Fragment, useState } from "react";
+import { bySubgroup, matches, money, sectionTitle } from "@/lib/materials";
 import { useCanEditMaterials, useWeekData } from "@/lib/week-store";
 import { type WeekData } from "@/lib/model";
 import { MaterialDialog } from "./MaterialDialog";
@@ -113,8 +113,15 @@ export function MaterialsList() {
               <h2 className="border-b border-line bg-wash px-3 py-1 text-xs font-semibold">
                 {group.name} <span className="font-normal text-ink-2">{list.length}</span>
               </h2>
-              <ul className="divide-y divide-line">
-                {list.map((m) => {
+              {bySubgroup(group, list, (m) => m.subgroupId).map(({ subgroup, items }) => (
+              <Fragment key={subgroup?.id ?? "rest"}>
+              {sectionTitle(group, subgroup) && (
+                <h3 className="border-b border-line px-3 pb-0.5 pt-2 text-xs font-medium text-accent-ink">
+                  {sectionTitle(group, subgroup)} <span className="font-normal text-ink-2">{items.length}</span>
+                </h3>
+              )}
+              <ul className="divide-y divide-line border-b border-line last:border-b-0">
+                {items.map((m) => {
                   const cells = (
                     <>
                       <span className="hidden truncate tabular-nums text-ink-2 sm:block">{m.article}</span>
@@ -157,6 +164,8 @@ export function MaterialsList() {
                   );
                 })}
               </ul>
+              </Fragment>
+              ))}
             </section>
           ))}
         </div>
