@@ -47,22 +47,22 @@ export type Refusal = { on: string; reasonId: string | null; note: string; by: s
 /** Замовник: окремий запис, проекти посилаються на нього. Поверх — для заноски. */
 export type Client = { id: string; name: string; phone: string; address: string };
 
-/** Загальні відомості про замовлення для бланка прийому: що домовились із замовником. */
-export type OrderDetails = { facade: string; hardware: string; appliances: string; walls: string; notes: string };
+/** Тип виробу: від нього залежить бланк прийому (lib/blanks.ts). */
+export type ProductKind = "kitchen" | "wardrobe" | "other";
 
-/** Поля відомостей у порядку показу. kitchen — лише для кухонь (техніка). */
-export const DETAIL_FIELDS: { key: keyof OrderDetails; label: string; placeholder: string; kitchen?: boolean }[] = [
-  { key: "facade", label: "Фасад", placeholder: "Матеріал, колір, фрезерування, ручки…" },
-  { key: "hardware", label: "Фурнітура", placeholder: "Завіси, напрямні, підйомники, виробник…" },
-  { key: "appliances", label: "Техніка", placeholder: "Модель і розміри: духовка, варильна, витяжка, мийка, посудомийка, холодильник…", kitchen: true },
-  { key: "walls", label: "Стіни й підготовка до монтажу", placeholder: "Рівність стін, кути, що має зробити замовник до монтажу…" },
-  { key: "notes", label: "Особливі примітки", placeholder: "Усе, що треба врахувати" },
-];
+/**
+ * Відомості для бланка прийому: що домовились із замовником.
+ * kind — тип виробу (null — ще не вибрали, береться за назвою); values — текст рядків бланка і «інше»;
+ * picks — вибрані варіанти рядків із квадратиками. Ключі рядків — у lib/blanks.ts.
+ */
+export type OrderDetails = {
+  kind: ProductKind | null;
+  values: Record<string, string>;
+  picks: Record<string, string[]>;
+  notes: string;
+};
 
-export const EMPTY_DETAILS: OrderDetails = { facade: "", hardware: "", appliances: "", walls: "", notes: "" };
-
-/** Кухня за назвою виробу: для неї в бланку є техніка. */
-export const isKitchen = (product: string) => /кух/i.test(product);
+export const EMPTY_DETAILS: OrderDetails = { kind: null, values: {}, picks: {}, notes: "" };
 
 export type Project = {
   id: string;

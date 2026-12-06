@@ -3,6 +3,7 @@
 // Правила — ті самі, що на сторінках (rules.ts): хто що бачить і змінює.
 import { type Person, type Project, projectLabel, type WeekData } from "./model";
 import { assigneeOf, canRefuse, isFinished, isIntake, projectAccess, specAccess } from "./rules";
+import { isDetails, isKind } from "./blanks";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- аргументи приходять із запиту й перевіряються тут */
 type Guard = (data: WeekData, user: Person, ...args: any[]) => boolean;
@@ -90,10 +91,11 @@ export const GUARDS: Record<string, Guard> = {
   addClient: office,
   updateClient: office,
   removeClient: office,
-  addProject: office,
+  addProject: (data, user, _fields, kind) => office(data, user) && (kind === undefined || isKind(kind)),
 
   updateProject: (data, user, id, fields) =>
     Boolean(fields) && typeof fields === "object" && Object.keys(fields).every((key) => PROJECT_FIELDS.has(key)) &&
+    (!("details" in fields) || isDetails((fields as { details: unknown }).details)) &&
     Boolean(access(data, user, id)?.canEdit),
   addPayment: (data, user, id, date, amount) => isDate(date) && typeof amount === "number" && amount > 0 && Boolean(access(data, user, id)?.canPay),
   removePayment: (data, user, id, paymentId) => {

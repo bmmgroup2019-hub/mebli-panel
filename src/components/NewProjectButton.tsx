@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addClient, addProject, useCanManage, useWeekData } from "@/lib/week-store";
 import { nextProjectNumber } from "@/lib/rules";
+import { guessKind, KIND_LABELS, KINDS } from "@/lib/blanks";
+import type { ProductKind } from "@/lib/model";
 import { clientProblem, ClientFields, readClient } from "./ClientDialog";
 import { field as input, button, primaryButton, Modal } from "./ui";
 
@@ -31,6 +33,9 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   // Порожньо — ще не вибрали; «new» — новий замовник прямо в цьому вікні.
   const [clientId, setClientId] = useState(data?.clients.length ? "" : "new");
+  // Тип виробу підказуємо за назвою, доки менеджер не вибрав сам.
+  const [kind, setKind] = useState<ProductKind>("other");
+  const [kindChosen, setKindChosen] = useState(false);
   const clients = [...(data?.clients ?? [])].sort((a, b) => a.name.localeCompare(b.name, "uk"));
   const label = (text: string, name: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}, wide = false) => (
     <label className={`grid gap-0.5 text-xs text-ink-2 ${wide ? "col-span-2" : ""}`}>
@@ -70,7 +75,7 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
               product: text("product"),
               acceptedOn: text("acceptedOn"),
               dueOn: text("dueOn"),
-            });
+            }, kind);
             if (!id) {
               setError("Не вдалося створити проект.");
               return;
@@ -84,7 +89,15 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
             Номер
             <span className="py-1.5 text-sm font-semibold text-ink tabular-nums">№{nextProjectNumber(data?.projects ?? [])}</span>
           </p>
-          {label("Виріб", "product", { autoFocus: true })}
+          {label("Виріб", "product", { autoFocus: true, onChange: (e) => !kindChosen && setKind(guessKind(e.target.value)) })}
+          <label className="grid gap-0.5 text-xs text-ink-2">
+            Тип виробу (бланк)
+            <select value={kind} className={input} onChange={(e) => { setKind(e.target.value as ProductKind); setKindChosen(true); }}>
+              {KINDS.map((k) => (
+                <option key={k} value={k}>{KIND_LABELS[k]}</option>
+              ))}
+            </select>
+          </label>
           <label className="col-span-2 grid gap-0.5 text-xs text-ink-2">
             Замовник
             <select aria-label="Замовник" value={clientId} onChange={(e) => setClientId(e.target.value)} className={input}>

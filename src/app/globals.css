@@ -194,3 +194,360 @@ input[type="checkbox"] {
     background-color: transparent;
   }
 }
+
+/*
+ * Бланк прийому замовлення (OrderBlank.tsx, макети погоджено 2026-12-06): аркуші A4, чорно-білий друк.
+ * На екрані аркуш тягнеться на ширину (телефон), у друку — рівно A4, кожен аркуш з нового листа.
+ */
+@page blank {
+  size: A4;
+  margin: 0;
+}
+.blank {
+  display: grid;
+  gap: 1.5rem;
+  justify-items: center;
+}
+.blank-sheet {
+  width: 100%;
+  max-width: 210mm;
+  background: #fff;
+  color: #111;
+  font-size: 9.5pt;
+  line-height: 1.35;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0.5rem;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+@media (min-width: 768px) {
+  .blank-sheet {
+    min-height: 297mm;
+    padding: 12mm 14mm 10mm;
+  }
+}
+@media print {
+  .blank {
+    display: block;
+  }
+  .blank-sheet {
+    page: blank;
+    width: 210mm;
+    max-width: none;
+    height: 297mm;
+    min-height: 0;
+    padding: 12mm 14mm 10mm;
+    border-radius: 0;
+    break-after: page;
+  }
+  .blank-sheet:last-child {
+    break-after: auto;
+  }
+}
+.blank-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 4mm 8mm;
+  padding-bottom: 4mm;
+  border-bottom: 1.2pt solid #111;
+}
+.blank-brand {
+  display: flex;
+  align-items: center;
+  gap: 4mm;
+}
+.blank-brand-name {
+  font-weight: 300;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-size: 12.5pt;
+  line-height: 1;
+}
+.blank-brand-sub {
+  font-size: 6.5pt;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: #555;
+  margin-top: 1.6mm;
+}
+.blank-contacts {
+  font-size: 7.5pt;
+  color: #444;
+  margin-top: 2.2mm;
+}
+.blank-docbox {
+  border: 1pt solid #111;
+}
+.blank-docbox-title {
+  background: #111;
+  color: #fff;
+  font-weight: 600;
+  font-size: 8pt;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 1.6mm 3mm;
+}
+.blank-docbox dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.6mm 4mm;
+  padding: 2mm 3mm;
+  font-size: 9pt;
+  margin: 0;
+}
+.blank-docbox dt {
+  color: #555;
+}
+.blank-docbox dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.blank-product {
+  display: flex;
+  align-items: baseline;
+  gap: 4mm;
+  margin-top: 3mm;
+  padding: 2mm 3mm;
+  border: 1pt solid #111;
+}
+.blank-product span:first-child {
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #555;
+}
+.blank-product span:last-child {
+  font-size: 12pt;
+  font-weight: 600;
+}
+.blank-sec {
+  margin-top: 5mm;
+}
+.blank-sec:first-child {
+  margin-top: 0;
+}
+.blank-sec-h {
+  display: flex;
+  align-items: stretch;
+  background: #ececec;
+  border: 0.8pt solid #111;
+  border-bottom: none;
+}
+.blank-sec-h b {
+  background: #111;
+  color: #fff;
+  width: 8mm;
+  display: grid;
+  place-items: center;
+  font-size: 9pt;
+  flex: none;
+}
+.blank-sec-h h2 {
+  padding: 1.3mm 3mm;
+  font-weight: 700;
+  font-size: 8.5pt;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.blank-sec-h small {
+  margin-left: auto;
+  padding: 1.3mm 3mm;
+  font-size: 7pt;
+  color: #555;
+  align-self: center;
+}
+.blank table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.blank td {
+  border: 0.8pt solid #111;
+  vertical-align: top;
+  padding: 1.4mm 2.5mm;
+}
+.blank td.k {
+  width: 30%;
+}
+.blank td.k i {
+  font-style: normal;
+  color: #777;
+  font-size: 7pt;
+  font-variant-numeric: tabular-nums;
+  margin-right: 1.5mm;
+}
+.blank td.k span {
+  font-weight: 600;
+}
+.blank td.k small {
+  display: block;
+  color: #666;
+  font-size: 7pt;
+  margin-top: 0.3mm;
+}
+.blank td.v {
+  height: 10mm;
+  font-size: 10pt;
+  font-weight: 500;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.blank td.v.short {
+  height: 7.5mm;
+  vertical-align: middle;
+}
+.blank-money td.v {
+  height: 8mm;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.blank-money td.v small {
+  font-weight: 400;
+  color: #666;
+  font-size: 7pt;
+  margin-left: 2mm;
+}
+.blank-money tr.total td {
+  background: #f3f3f3;
+}
+.blank-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2mm 5mm;
+  align-items: center;
+  font-size: 9.5pt;
+  font-weight: 400;
+}
+.blank-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5mm;
+}
+.blank-box::before {
+  content: "";
+  width: 3.2mm;
+  height: 3.2mm;
+  border: 0.8pt solid #111;
+  flex: none;
+}
+/* Вибраний варіант — квадратик із хрестиком. */
+.blank-box.on::before {
+  background:
+    linear-gradient(45deg, transparent 44%, #111 44% 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, #111 44% 56%, transparent 56%);
+}
+.blank-box.on {
+  font-weight: 600;
+}
+.blank-other {
+  display: inline-block;
+  min-width: 22mm;
+  border-bottom: 0.6pt solid #111;
+  margin-left: 1mm;
+  font-weight: 600;
+}
+.blank-lines {
+  border: 0.8pt solid #111;
+  padding: 0 3mm 2mm;
+}
+.blank-lines span {
+  display: block;
+  height: 8mm;
+  border-bottom: 0.6pt solid #888;
+}
+.blank-text {
+  border: 0.8pt solid #111;
+  padding: 2.5mm 3mm;
+  white-space: pre-line;
+}
+.blank-terms {
+  font-size: 7.8pt;
+  color: #222;
+}
+.blank-attach {
+  margin-top: 4mm;
+  padding: 2.5mm 3mm;
+  border: 0.8pt dashed #111;
+  font-size: 8.5pt;
+}
+.blank-agree {
+  margin-top: 4mm;
+  font-size: 8pt;
+  color: #333;
+}
+.blank-sign {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10mm;
+  margin-top: 6mm;
+}
+.blank-sign h3 {
+  font-weight: 700;
+  font-size: 8pt;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.blank-sign-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3mm;
+  align-items: end;
+  margin-top: 9mm;
+}
+.blank-sign-row span:first-child {
+  border-bottom: 0.8pt solid #111;
+  height: 5mm;
+}
+.blank-sign-cap {
+  display: flex;
+  justify-content: space-between;
+  font-size: 6.8pt;
+  color: #666;
+  margin-top: 0.8mm;
+}
+.blank-sign-date {
+  margin-top: 3mm;
+  font-size: 8pt;
+}
+.blank-foot {
+  margin-top: auto;
+  padding-top: 2.5mm;
+  border-top: 0.6pt solid #999;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 4mm;
+  font-size: 7pt;
+  color: #555;
+}
+@media (max-width: 767px) {
+  .blank td.k {
+    width: 42%;
+    overflow-wrap: anywhere;
+  }
+  .blank-foot {
+    margin-top: 6mm;
+  }
+  .blank-sign {
+    grid-template-columns: 1fr;
+  }
+}
+.blank-foot-sign {
+  display: flex;
+  align-items: flex-end;
+  gap: 2mm;
+}
+.blank-foot-sign span {
+  width: 28mm;
+  border-bottom: 0.6pt solid #111;
+  height: 4mm;
+}

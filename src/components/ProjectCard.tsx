@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { dueLabel, formatShort, todayIso, formatDate } from "@/lib/dates";
 import { parseNumber, money } from "@/lib/materials";
-import { DETAIL_FIELDS, isKitchen, projectLabel, type Project } from "@/lib/model";
+import { projectLabel, type Project } from "@/lib/model";
 import { addPayment, removePayment, useProjectAccess, updateProject, useCanManage, useCurrentUser, useIsAdmin, useWeekData } from "@/lib/week-store";
 import { clientOf, estimateLocked, isFinished, ownsStagePay, projectAccess, specAccess } from "@/lib/rules";
 import { ClientDialog } from "./ClientDialog";
@@ -14,6 +14,7 @@ import { ProjectEstimate } from "./ProjectEstimate";
 import { ProjectProfit } from "./ProjectProfit";
 import { ProjectSpec } from "./ProjectSpec";
 import { OrderBlank } from "./OrderBlank";
+import { OrderDetailsSection } from "./OrderDetailsSection";
 import { RefusalNote } from "./ProjectRefusal";
 import { IntakeActions } from "./IntakeActions";
 import { field as input, button } from "./ui";
@@ -304,48 +305,6 @@ function MainFields({ project }: { project: Project }) {
         />
       )}
     </>
-  );
-}
-
-/**
- * Загальні відомості для бланка прийому: фасад, фурнітура, техніка (лише кухня), стіни й підготовка, особливі примітки.
- * Хто не може змінювати — бачить лише заповнене.
- */
-function OrderDetailsSection({ project, canEdit }: { project: Project; canEdit: boolean }) {
-  const fields = DETAIL_FIELDS.filter((field) => !field.kitchen || isKitchen(project.product));
-  if (!canEdit) {
-    const filled = fields.filter((field) => project.details[field.key]);
-    if (filled.length === 0) return null;
-    return (
-      <dl className={`grid gap-4 ${panel} text-sm`}>
-        {filled.map((field) => (
-          <div key={field.key}>
-            <dt className="mb-0.5 text-xs font-medium text-ink-2">{field.label}</dt>
-            <dd className="whitespace-pre-line">{project.details[field.key]}</dd>
-          </div>
-        ))}
-      </dl>
-    );
-  }
-  return (
-    <section className={`grid gap-3 ${panel}`}>
-      <h2 className="font-semibold">Відомості для бланка</h2>
-      {fields.map((field) => (
-        <Field key={field.key} label={field.label}>
-          <textarea
-            key={project.details[field.key]}
-            rows={2}
-            defaultValue={project.details[field.key]}
-            placeholder={field.placeholder}
-            className={input}
-            onBlur={(event) => {
-              const value = event.target.value.trim();
-              if (value !== project.details[field.key]) updateProject(project.id, { details: { ...project.details, [field.key]: value } });
-            }}
-          />
-        </Field>
-      ))}
-    </section>
   );
 }
 

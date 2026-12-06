@@ -1,38 +1,53 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { DETAIL_FIELDS, isKitchen, type Project } from "@/lib/model";
+import { BLANK_SECTIONS, BLANK_TITLES, type BlankField, kindOf, picksOf } from "@/lib/blanks";
+import type { OrderDetails, Project } from "@/lib/model";
 import { useWeekData } from "@/lib/week-store";
 import { clientOf } from "@/lib/rules";
 import { button, primaryButton } from "./ui";
 import { formatDate as day } from "@/lib/dates";
-import { wholeMoney as money } from "@/lib/materials";
+import { wholeMoney } from "@/lib/materials";
+import { LogoMark } from "./Logo";
 
+/** Сума без «грн»: одиниця стоїть окремо, дрібно. */
+const amount = (value: number) => wholeMoney(value).replace(/\s*грн\.?$/, "");
 
 /**
- * Бланк прийому замовлення: шапка фірми, замовник, замовлення, загальні відомості (фасад, фурнітура, техніка для кухні,
- * стіни й підготовка), особливі примітки, вартість і аванс, умови підготовки до монтажу, підписи.
- * На екрані — як аркуш паперу, друкується лише він (#print-blank у globals.css).
+ * Бланк прийому замовлення за типом виробу (кухня, шафа-купе, інші меблі; рядки — lib/blanks.ts).
+ * Два аркуші A4: 1 — шапка, замовник, розділи 1–3 типу; 2 — вартість, примітки, умови монтажу, підписи.
+ * Заповнене на сайті друкується, порожнє лишається для запису від руки. Друкується лише він (#print-blank у globals.css).
  */
 export function OrderBlank({ project, onBack }: { project: Project; onBack: () => void }) {
   const data = useWeekData();
   if (!data) return null;
   const { company } = data;
+  const kind = kindOf(project);
+  const details = project.details;
   const client = clientOf(data, project);
+  const clientName = client?.name ?? project.client;
   const manager = data.people.find((person) => person.id === project.managerId)?.name ?? "";
   // Аванс — оплати до завершення виробництва (доплати позначені final).
   const advance = project.payments.filter((payment) => !payment.final).reduce((sum, payment) => sum + payment.amount, 0);
   const price = project.clientPrice;
-  const general = DETAIL_FIELDS.filter((field) => field.key !== "notes" && (!field.kitchen || isKitchen(project.product)));
+  const address = [client?.address, project.floor !== null ? `поверх ${project.floor}` : ""].filter(Boolean).join(", ");
+  const contacts = [company.phone, company.address, company.extra].filter(Boolean).join(" · ");
+
+  const foot = (sheet: number, signature: boolean) => (
+    <footer className="blank-foot">
+      <span>Бланк № {project.number} · аркуш {sheet} з 2</span>
+      {signature ? (
+        <span className="blank-foot-sign">Підпис замовника <span /></span>
+      ) : (
+        <span>{company.name}</span>
+      )}
+    </footer>
+  );
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-1.5 print:hidden">
-        <button
-          type="button"
-          className={primaryButton}
-          onClick={() => window.print()}
-        >
+        <button type="button" className={primaryButton} onClick={() => window.print()}>
           Друкувати
         </button>
         <button type="button" className={button} onClick={onBack}>
@@ -40,113 +55,208 @@ export function OrderBlank({ project, onBack }: { project: Project; onBack: () =
         </button>
       </div>
 
-      <article id="print-blank" className="grid gap-5 rounded-lg bg-white p-5 text-sm text-black sm:p-8 print:rounded-none print:p-0">
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-black/40 pb-3">
-          <div className="flex items-start gap-3">
-            {company.logo && (
-              // eslint-disable-next-line @next/next/no-img-element -- логотип із даних (data URL), не з файлів сайту
-              <img src={company.logo} alt="" className="h-16 max-w-40 object-contain" />
-            )}
+      <article id="print-blank" className="blank">
+        {/* Аркуш 1 */}
+        <section className="blank-sheet">
+          <header className="blank-head">
             <div>
-              <p className="text-base font-bold">{company.name || "Назва фірми"}</p>
-              {company.phone && <p>{company.phone}</p>}
-              {company.address && <p>{company.address}</p>}
-              {company.extra && <p>{company.extra}</p>}
+              <div className="blank-brand">
+                {company.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- логотип із даних (data URL), не з файлів сайту
+                  <img src={company.logo} alt="" className="h-[13mm] max-w-[40mm] object-contain" />
+                ) : (
+                  <LogoMark className="h-[13mm] w-auto" />
+                )}
+                <div>
+                  <div className="blank-brand-name">{company.name || "Назва фірми"}</div>
+                  {!company.logo && <div className="blank-brand-sub">Корпусні меблі</div>}
+                </div>
+              </div>
+              {contacts && <div className="blank-contacts">{contacts}</div>}
             </div>
-          </div>
-          <div className="text-right">
-            <p className="text-base font-bold">Бланк прийому замовлення №{project.number}</p>
-            <p>від {day(project.acceptedOn)}</p>
-          </div>
-        </header>
+            <div className="blank-docbox">
+              <div className="blank-docbox-title">{BLANK_TITLES[kind]}</div>
+              <dl>
+                <dt>№</dt>
+                <dd>{project.number}</dd>
+                <dt>від</dt>
+                <dd>{project.acceptedOn ? day(project.acceptedOn) : "____________"}</dd>
+                {manager && (
+                  <>
+                    <dt>менеджер</dt>
+                    <dd>{manager}</dd>
+                  </>
+                )}
+              </dl>
+            </div>
+          </header>
 
-        <Block title="Замовник">
-          <Row label="Ім'я" value={client?.name ?? project.client} />
-          <Row label="Телефон" value={client?.phone} />
-          <Row label="Адреса" value={client?.address} />
-        </Block>
-
-        <Block title="Замовлення">
-          <Row label="Виріб" value={project.product} />
-          <Row label="Поверх" value={project.floor ?? undefined} />
-          <Row label="Дата прийому" value={day(project.acceptedOn)} />
-          <Row label="Орієнтовна дата здачі" value={day(project.dueOn)} />
-          <Row label="Менеджер" value={manager} />
-        </Block>
-
-        <Block title="Загальні відомості">
-          {general.map((field) => (
-            <Row key={field.key} label={field.label} value={project.details[field.key]} />
-          ))}
-        </Block>
-
-        <section className="grid gap-1">
-          <h2 className="font-bold">Особливі примітки</h2>
-          {project.details.notes ? (
-            <p className="whitespace-pre-line">{project.details.notes}</p>
-          ) : (
-            // Порожньо — три лінії, щоб дописати від руки.
-            <div className="grid gap-5 pt-3">
-              {[0, 1, 2].map((line) => (
-                <span key={line} className="border-b border-black/40" />
-              ))}
+          {/* Назва виробу в шапці — лише в бланку інших меблів (рішення користувача 2026-12-06). */}
+          {kind === "other" && (
+            <div className="blank-product">
+              <span>Виріб</span>
+              <span>{project.product}</span>
             </div>
           )}
+
+          <Section number={0} title="Замовник">
+            <table>
+              <tbody>
+                <Row label="ПІБ" value={clientName} short />
+                <Row label="Телефон" value={client?.phone} short />
+                <Row label="Адреса" hint="доставки, поверх, ліфт" value={address} short />
+              </tbody>
+            </table>
+          </Section>
+
+          {BLANK_SECTIONS[kind].map((section, index) => (
+            <Section
+              key={section.title}
+              number={index + 1}
+              title={section.title}
+              note={section.fields.some((f) => f.options) ? "потрібне відмітити ☒" : undefined}
+            >
+              <table>
+                <tbody>
+                  {section.fields.map((f, row) =>
+                    f.options ? (
+                      <Row key={f.key} no={`${index + 1}.${row + 1}`} label={f.label} hint={f.hint} short>
+                        <Options field={f} details={details} />
+                      </Row>
+                    ) : (
+                      <Row key={f.key} no={`${index + 1}.${row + 1}`} label={f.label} hint={f.hint} value={details.values[f.key]} />
+                    ),
+                  )}
+                </tbody>
+              </table>
+            </Section>
+          ))}
+
+          {foot(1, true)}
         </section>
 
-        <Block title="Розрахунок">
-          <Row label="Вартість замовлення" value={price === null ? undefined : money(price)} strong />
-          <Row label="Аванс" value={advance ? money(advance) : undefined} />
-          <Row label="Залишок до сплати" value={price === null ? undefined : money(Math.max(price - advance, 0))} strong />
-        </Block>
+        {/* Аркуш 2 */}
+        <section className="blank-sheet">
+          <Section number={4} title="Вартість та умови">
+            <table className="blank-money">
+              <tbody>
+                <Row no="4.1" label="Вартість виробу" value={price === null ? undefined : amount(price)} unit />
+                <Row no="4.2" label="Доставка та монтаж" unit />
+                <Row no="4.3" label="Передоплата" value={advance ? amount(advance) : undefined} unit />
+                <Row no="4.4" label="Залишок до оплати" value={price === null ? undefined : amount(Math.max(price - advance, 0))} unit total />
+                <Row no="4.5" label="Термін виготовлення" hint="орієнтовний" value={project.dueOn ? `до ${day(project.dueOn)}` : undefined} />
+              </tbody>
+            </table>
+          </Section>
 
-        {company.installTerms && (
-          <section className="grid gap-1 text-xs">
-            <h2 className="font-bold">Підготовка до монтажу</h2>
-            <p className="whitespace-pre-line">{company.installTerms}</p>
-          </section>
-        )}
+          <Section number={5} title="Особливі примітки">
+            {details.notes ? <p className="blank-text">{details.notes}</p> : <Lines count={5} />}
+          </Section>
 
-        <div className="grid gap-6 pt-6 sm:grid-cols-2">
-          <Signature who="Замовник" name={client?.name ?? project.client} />
-          <Signature who="Менеджер" name={manager} />
-        </div>
+          <Section number={6} title="Підготовка до монтажу">
+            {company.installTerms ? <p className="blank-text blank-terms">{company.installTerms}</p> : <Lines count={3} />}
+          </Section>
+
+          <p className="blank-attach">
+            Ескіз з розмірами додається — <b>Додаток № 1</b>, є невід&apos;ємною частиною замовлення.
+          </p>
+          <p className="blank-agree">
+            Замовник ознайомився з матеріалами, кольорами та фурнітурою, перелік вище погоджує. Зміни після внесення передоплати можливі
+            лише за окремою домовленістю.
+          </p>
+
+          <div className="blank-sign">
+            <Signature who="Замовник" name={clientName} />
+            <Signature who="Виконавець" name={manager} />
+          </div>
+
+          {foot(2, false)}
+        </section>
       </article>
     </>
   );
 }
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
+function Section({ number, title, note, children }: { number: number; title: string; note?: string; children: ReactNode }) {
   return (
-    <section className="grid gap-1">
-      <h2 className="font-bold">{title}</h2>
-      <dl className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)] gap-x-3 gap-y-1">{children}</dl>
+    <section className="blank-sec">
+      <div className="blank-sec-h">
+        <b>{number}</b>
+        <h2>{title}</h2>
+        {note && <small>{note}</small>}
+      </div>
+      {children}
     </section>
   );
 }
 
-/** Порожнє значення — лінія, щоб дописати від руки. */
-function Row({ label, value, strong = false }: { label: string; value?: ReactNode; strong?: boolean }) {
-  const empty = value === undefined || value === null || value === "";
+/** Рядок таблиці бланка. Порожнє значення — порожня клітинка, щоб дописати від руки. unit — сума з «грн». */
+function Row({ no, label, hint, value, short = false, unit = false, total = false, children }: {
+  no?: string;
+  label: string;
+  hint?: string;
+  value?: ReactNode;
+  short?: boolean;
+  unit?: boolean;
+  total?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <>
-      <dt className="text-black/70">{label}</dt>
-      <dd className={`whitespace-pre-line ${strong ? "font-bold" : ""} ${empty ? "border-b border-black/40" : ""}`}>
-        {empty ? " " : value}
-      </dd>
-    </>
+    <tr className={total ? "total" : undefined}>
+      <td className="k">
+        {no && <i>{no}</i>}
+        <span>{label}</span>
+        {hint && <small>{hint}</small>}
+      </td>
+      <td className={`v ${short ? "short" : ""}`}>
+        {children ?? value}
+        {unit && <small>грн</small>}
+      </td>
+    </tr>
+  );
+}
+
+/** Варіанти з квадратиками: вибрані на сайті — з хрестиком; «інше» — вписаний текст або лінія. */
+function Options({ field, details }: { field: BlankField; details: OrderDetails }) {
+  const picks = picksOf(details, field);
+  const other = (details.values[field.key] ?? "").trim();
+  return (
+    <span className="blank-opts">
+      {field.options!.map((option) => (
+        <span key={option} className={`blank-box ${picks.includes(option) ? "on" : ""}`}>{option}</span>
+      ))}
+      {field.other && (
+        <span className={`blank-box ${other ? "on" : ""}`}>
+          інше <span className="blank-other">{other}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Lines({ count }: { count: number }) {
+  return (
+    <div className="blank-lines">
+      {Array.from({ length: count }, (_, i) => (
+        <span key={i} />
+      ))}
+    </div>
   );
 }
 
 function Signature({ who, name }: { who: string; name: string }) {
   return (
-    <div className="grid gap-2">
-      <p className="font-bold">{who}</p>
-      <p className="flex items-end gap-2">
-        <span className="h-5 min-w-0 flex-1 border-b border-black/60" aria-label="Місце для підпису" />
-        {name && <span className="whitespace-nowrap">/ {name} /</span>}
-      </p>
-      <p className="text-black/70">Дата: «____» ______________ 20___ р.</p>
+    <div>
+      <h3>{who}</h3>
+      <div className="blank-sign-row">
+        <span aria-label="Місце для підпису" />
+        <span>{name ? `/ ${name} /` : "/ ________________ /"}</span>
+      </div>
+      <div className="blank-sign-cap">
+        <span>підпис</span>
+        <span>ПІБ</span>
+      </div>
+      <div className="blank-sign-date">«____» ______________ 20___ р.</div>
     </div>
   );
 }

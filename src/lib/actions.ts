@@ -2,11 +2,12 @@
 // (перевірка прав — permissions.ts, остаточний результат, запис у базу). Тому дії — лише над даними,
 // без мережі: де саме лежать дані, задає setActionTarget (браузер) або runAction (сервер).
 import { mondayOf, todayIso, formatDate } from "./dates";
-import { type ChangeNote, type Client, type Company, DETAIL_FIELDS, EMPTY_DETAILS, type Extra, type Material, type Person, type Pricing, type Project, projectLabel, type PurchaseStatus, type RowList, type SpecGroup, type SpecRow, type Stage, type StageId, type WeekData, type Work, type WorkItem } from "./model";
+import { type ChangeNote, type Client, type Company, EMPTY_DETAILS, type Extra, type Material, type Person, type Pricing, type ProductKind, type Project, projectLabel, type PurchaseStatus, type RowList, type SpecGroup, type SpecRow, type Stage, type StageId, type WeekData, type Work, type WorkItem } from "./model";
 import { assigneeOf, blockedReason, canRefuse, canReopen, estimateLocked, isFinished, isIntake, itemsOfWeek, nextProjectNumber } from "./rules";
 import { seed } from "./seed";
 import { newId, recordIds, replayIds, sameName } from "./util";
 import { keepFrozen } from "./prices";
+import { BLANK_SECTIONS, fieldText, KIND_LABELS, kindOf } from "./blanks";
 import { nextArticle, wholeMoney } from "./materials";
 
 type Target = { get: () => WeekData; set: (next: WeekData) => void };
@@ -118,9 +119,10 @@ export const removeClient = action("removeClient", function (id: string) {
   return true;
 });
 
-/** id нового проекту або null, якщо замовника немає. Номер проставляється автоматично. */
+/** id нового проекту або null, якщо замовника немає. Номер проставляється автоматично. kind — тип виробу для бланка. */
 export const addProject = action("addProject", function (
   fields: Omit<Project, "id" | "number" | "client" | "payments" | "spec" | "estimate" | "extras" | "clientPrice" | "managerId" | "adminEditedOn" | "changes" | "details" | "frozen" | "refusal">,
+  kind: ProductKind | null = null,
 ) {
   const current = read();
   const client = current.clients.find((c) => c.id === fields.clientId);
@@ -139,7 +141,7 @@ export const addProject = action("addProject", function (
     managerId: current.sessionId ?? "",
     adminEditedOn: null,
     changes: [],
-    details: { ...EMPTY_DETAILS },
+    details: { ...EMPTY_DETAILS, kind },
     refusal: null,
     frozen: null,
   };
@@ -168,7 +170,12 @@ function changesBetween(data: WeekData, before: Project, after: Project): Change
   const clientName = (id: string) => data.clients.find((c) => c.id === id)?.name ?? "—";
   field("clientId", "Замовник", clientName(before.clientId), clientName(after.clientId));
   field("clientPrice", "Вартість для клієнта", changeMoney(before.clientPrice), changeMoney(after.clientPrice));
-  for (const { key, label } of DETAIL_FIELDS) field(`details:${key}`, label, before.details[key] || "—", after.details[key] || "—");
+  // Відомості для бланка: тип виробу, рядки бланка цього типу, примітки.
+  field("details:kind", "Тип виробу", KIND_LABELS[kindOf(before)], KIND_LABELS[kindOf(after)]);
+  for (const section of BLANK_SECTIONS[kindOf(after)]) {
+    for (const f of section.fields) field(`details:${f.key}`, f.label, fieldText(before.details, f) || "—", fieldText(after.details, f) || "—");
+  }
+  field("details:notes", "Особливі примітки", before.details.notes || "—", after.details.notes || "—");
   // Рядки кошторису: додано, прибрано, інша кількість або назва.
   for (const row of after.estimate) {
     const old = before.estimate.find((r) => r.id === row.id);
