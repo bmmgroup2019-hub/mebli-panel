@@ -55,6 +55,10 @@ export function OrderBlank({ project, onBack }: { project: Project; onBack: () =
         </button>
       </div>
 
+      {/* Поки бланк відкрито — увесь друк на A4 без полів. Іменована сторінка `@page blank`
+          у Chrome не спрацьовує (бланк поза звичайним потоком), тому браузер додавав свої поля
+          й колонтитули, і кожен аркуш переливався на наступний лист. */}
+      <style>{"@media print { @page { size: A4; margin: 0; } }"}</style>
       <article id="print-blank" className="blank">
         {/* Аркуш 1 */}
         <section className="blank-sheet">

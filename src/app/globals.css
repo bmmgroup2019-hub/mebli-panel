@@ -236,10 +236,13 @@ input[type="checkbox"] {
     page: blank;
     width: 210mm;
     max-width: none;
-    height: 297mm;
+    /* Трохи менше 297 мм і з обрізанням: округлення браузера не перенесе аркуш на зайвий лист. */
+    height: 296mm;
     min-height: 0;
+    overflow: hidden;
     padding: 12mm 14mm 10mm;
     border-radius: 0;
+    break-inside: avoid;
     break-after: page;
   }
   .blank-sheet:last-child {
@@ -529,7 +532,8 @@ input[type="checkbox"] {
   font-size: 7pt;
   color: #555;
 }
-@media (max-width: 767px) {
+/* Лише екран телефона: у друку Chrome міряє ширину без урахування полів і вмикав би ці правила. */
+@media screen and (max-width: 767px) {
   .blank td.k {
     width: 42%;
     overflow-wrap: anywhere;
