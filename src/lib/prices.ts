@@ -52,6 +52,12 @@ export function keepFrozen(data: PriceData, project: Project): PriceSnapshot | n
   return withRows(data, project.frozen ?? freezePrices(data, project), project.estimate);
 }
 
+/** Проект із цінами цього дня: так кошторис виглядатиме після «Оновити ціни». */
+export const withCurrentPrices = (data: PriceData, project: Project): Project => ({
+  ...project,
+  frozen: keepFrozen(data, { ...project, frozen: null }),
+});
+
 /**
  * Дані для розрахунку проекту: зафіксовані ціни замість поточних. Заморожені матеріали стоять першими,
  * тож рядок кошторису знаходить саме їх; решта довідника лишається для вибору нових рядків.

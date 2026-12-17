@@ -3,8 +3,9 @@
 import { Fragment, useState } from "react";
 import { projectLabel, type Material, type Project, type PurchaseStatus, type SpecGroup, type SpecRow, type RowList } from "@/lib/model";
 import { bySubgroup, findMaterial, money, rowSubgroup, sectionTitle } from "@/lib/materials";
-import { frozenNote, pricedData } from "@/lib/prices";
-import { addSpecRow, removeSpecRow, setPurchase, updateSpecRow, useProjectAccess, useSpecAccess, useWeekData } from "@/lib/week-store";
+import { frozenNote, pricedData, withCurrentPrices } from "@/lib/prices";
+import { projectCost } from "@/lib/salary";
+import { addSpecRow, refreshPrices, removeSpecRow, setPurchase, updateSpecRow, useProjectAccess, useSpecAccess, useWeekData } from "@/lib/week-store";
 import { estimateLocked } from "@/lib/rules";
 import { field as input, button } from "./ui";
 
@@ -23,6 +24,34 @@ const estimateName = "col-span-5 sm:col-span-6 xl:col-span-1";
 const estimateNote = "order-last col-span-5 sm:order-none sm:col-span-1";
 const estimateWide = "col-span-5 sm:col-span-6 xl:col-span-7";
 const moneyCell = "whitespace-nowrap text-right tabular-nums";
+
+/**
+ * «Оновити ціни» (до авансу): з'являється, лише коли за поточними цінами довідника, ставками й націнкою
+ * розрахункова вартість інша, ніж за зафіксованими.
+ */
+function RefreshPrices({ project }: { project: Project }) {
+  const data = useWeekData();
+  if (!data || !project.frozen) return null;
+  const now = Math.round(projectCost(data, project).total);
+  const fresh = Math.round(projectCost(data, withCurrentPrices(data, project)).total);
+  if (now === fresh) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs print:hidden">
+      <span className="text-warning">
+        Ціни змінились: за поточними — {money(fresh)} замість {money(now)}.
+      </span>
+      <button
+        type="button"
+        className={button}
+        onClick={() => {
+          if (window.confirm(`Перерахувати кошторис за поточними цінами? Розрахункова вартість стане ${money(fresh)}.`)) refreshPrices(project.id);
+        }}
+      >
+        Оновити ціни
+      </button>
+    </div>
+  );
+}
 
 /** Текст із кількості: порожнє поле або не число дає null. */
 function parseQuantity(value: string) {
@@ -70,6 +99,7 @@ export function ProjectSpec({ project, list = "spec" }: { project: Project; list
             <p className="text-xs text-warning print:hidden">Аванс внесено: кошторис і додаткові витрати закрито для змін.</p>
           )}
           {estimate && project.frozen && <p className="text-xs text-ink-2 print:hidden">{frozenNote(project.frozen)}</p>}
+          {estimate && canEdit && <RefreshPrices project={project} />}
           {purchase && !empty && (
             <p className="text-xs text-ink-2 print:hidden">
               Закупка: куплено {bought} із {allRows.length}

@@ -314,6 +314,17 @@ export const removeExtra = action("removeExtra", function (projectId: string, ex
   if (project && !estimateLocked(project)) updateProject(projectId, { extras: project.extras.filter((extra) => extra.id !== extraId) });
 });
 
+/**
+ * «Оновити ціни»: кошторис знову фіксує поточні ціни довідника, ставки, націнку й заноску.
+ * Лише до авансу — після нього ціни закриті разом із кошторисом.
+ */
+export const refreshPrices = action("refreshPrices", function (projectId: string) {
+  const project = read().projects.find((p) => p.id === projectId);
+  if (!project || estimateLocked(project) || !project.frozen) return false;
+  // frozen: null — write (withFrozen) одразу фіксує ціни заново, уже сьогоднішні.
+  return updateProject(projectId, { frozen: null });
+});
+
 export const updateCompany = action("updateCompany", function (fields: Partial<Company>) {
   const current = read();
   write({ ...current, company: { ...current.company, ...fields } });

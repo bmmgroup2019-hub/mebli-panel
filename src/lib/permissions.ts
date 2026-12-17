@@ -113,6 +113,7 @@ export const GUARDS: Record<string, Guard> = {
   removeSpecRow: (data, user, id, _rowId, list) => canEditRows(data, user, id, list),
   addExtra: (data, user, id) => Boolean(access(data, user, id)?.canEdit),
   removeExtra: (data, user, id) => Boolean(access(data, user, id)?.canEdit),
+  refreshPrices: (data, user, id) => Boolean(access(data, user, id)?.canEdit),
   setPurchase: (data, user, id) => Boolean(access(data, user, id)?.canPurchase),
   setPurchaseMany: (data, user, rows) =>
     Array.isArray(rows) && rows.every((row) => Boolean(access(data, user, row?.projectId)?.canPurchase)),
