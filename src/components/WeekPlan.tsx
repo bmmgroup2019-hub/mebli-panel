@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { addDays, formatShort, formatSpan, isoWeek, mondayOf, todayIso, formatDayMonth } from "@/lib/dates";
 import { projectLabel, type StageId, type Issue, type Person, type WeekData, type WorkItem } from "@/lib/model";
-import { addIssue, addItem, assignItem, completeItem, removeItem, startItem, reopenItem, resetWeekData, toggleIssue, useCanManage, useCurrentUser, useIsAdmin, useSeesOffice, useWeekData } from "@/lib/week-store";
+import { addIssue, addItem, assignItem, completeItem, removeItem, startItem, reopenItem, toggleIssue, useCanManage, useCurrentUser, useIsAdmin, useSeesOffice, useWeekData } from "@/lib/week-store";
 import { assigneeOf, canReopen, blockedReason, issueTypeName, itemsOfWeek, isIntake } from "@/lib/rules";
 import { button } from "./ui";
 
@@ -20,7 +20,6 @@ export function WeekPlan() {
 function Plan({ data }: { data: WeekData }) {
   const [thisWeek] = useState(() => mondayOf(todayIso()));
   const [week, setWeek] = useState(thisWeek);
-  const isAdmin = useIsAdmin();
   // Прийом — на окремій сторінці «Прийом»: тут лише виробництво.
   const stages = data.stages.filter((stage) => !isIntake(data, stage.id));
   const items = itemsOfWeek(data.items, week).filter((item) => !isIntake(data, item.stage));
@@ -92,13 +91,6 @@ function Plan({ data }: { data: WeekData }) {
           />
         ))}
       </section>
-
-      <p className="text-sm text-ink-2">
-        Прототип: дані вигадані, зміни зберігаються лише в цьому браузері.{" "}
-        {isAdmin && <button type="button" className="underline" onClick={() => {
-          if (window.confirm("Усі дані в базі буде замінено вигаданими прикладами, і всім треба буде ввійти знову. Продовжити?")) resetWeekData();
-        }}>Повернути приклади</button>}
-      </p>
     </div>
   );
 }

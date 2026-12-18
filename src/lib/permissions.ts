@@ -70,7 +70,8 @@ export const GUARDS: Record<string, Guard> = {
   removeRefusalReason: admin,
   addPayout: admin,
   removePayout: admin,
-  resetWeekData: admin,
+  // У базі справжні замовлення: стерти все й повернути вигадані приклади не може ніхто (лише порожню базу заповнює сервер).
+  resetWeekData: () => false,
 
   // Налаштування довідника матеріалів (групи, одиниці, виробники): адміністратор і менеджери.
   addSpecGroup: office,
