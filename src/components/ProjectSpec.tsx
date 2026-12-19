@@ -8,6 +8,7 @@ import { projectCost } from "@/lib/salary";
 import { addSpecRow, refreshPrices, removeSpecRow, setPurchase, updateSpecRow, useProjectAccess, useSpecAccess, useWeekData } from "@/lib/week-store";
 import { estimateLocked } from "@/lib/rules";
 import { field as input, button } from "./ui";
+import { MaterialNameField } from "./MaterialNameField";
 
 const columns = "grid grid-cols-[minmax(0,1fr)_96px_auto] gap-1.5 sm:grid-cols-[minmax(0,1fr)_64px_80px_minmax(0,0.45fr)_auto]";
 const nameCell = "col-span-3 sm:col-span-1";
@@ -154,7 +155,6 @@ function GroupBlock({
   purchase: { canMark: boolean } | null;
 }) {
   if (!canEdit && rows.length === 0) return null;
-  const listId = `materials-${group.id}`;
   // Підгрупи (з довідника за назвою) лише впорядковують рядки й дають підзаголовки.
   const sections = bySubgroup(group, rows, subgroupOf);
   // У кошторисі видно вартість групи за цінами довідника.
@@ -244,10 +244,6 @@ function GroupBlock({
 
       {canEdit && (
         <div className="grid gap-1.5 rounded-lg border border-line bg-surface p-2 print:hidden">
-          {/* Підказки з довідника; назву не з довідника теж можна вписати. */}
-          <datalist id={listId}>
-            {materials.map((m) => <option key={`${m.id}|${m.name}`} value={m.name} label={m.maker || undefined} />)}
-          </datalist>
           {list === "estimate" && <EstimateHeader />}
           {sections.map(({ subgroup, items }) => (
             <Fragment key={subgroup?.id ?? "rest"}>
@@ -261,14 +257,13 @@ function GroupBlock({
               row={row}
               units={units}
               materials={materials}
-              listId={listId}
               list={list}
               purchase={purchase}
             />
           ))}
             </Fragment>
           ))}
-          <AddRow project={project} group={group} units={units} materials={materials} listId={listId} list={list} />
+          <AddRow project={project} group={group} units={units} materials={materials} list={list} />
         </div>
       )}
     </div>
@@ -281,17 +276,16 @@ function AddRow({
   group,
   units,
   materials,
-  listId,
   list,
 }: {
   project: Project;
   group: SpecGroup;
   units: string[];
   materials: Material[];
-  listId: string;
   list: RowList;
 }) {
   const [typed, setTyped] = useState("");
+  const [round, setRound] = useState(0); // після додавання — нове порожнє поле назви
   const material = findMaterial(materials, typed);
   const estimate = list === "estimate";
   return (
@@ -312,17 +306,18 @@ function AddRow({
         }, list);
         form.reset();
         setTyped("");
+        setRound((n) => n + 1);
       }}
     >
-      <input
-        name="name"
-        list={listId}
-        autoComplete="off"
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-        aria-label={`Новий матеріал: ${group.name}`}
+      <MaterialNameField
+        key={round}
+        idle="input"
+        value=""
+        materials={materials}
+        onChange={setTyped}
+        label={`Новий матеріал: ${group.name}`}
         placeholder={materials.length ? "Почніть вводити назву" : "Новий матеріал"}
-        className={`${input} ${estimate ? estimateName : nameCell}`}
+        className={estimate ? estimateName : nameCell}
       />
       {estimate && <span className={`text-xs text-ink-2 sm:text-sm ${moneyCell}`}>{material ? unitPrice(material) : ""}</span>}
       <input name="quantity" inputMode="decimal" aria-label="Кількість" placeholder="К-сть" className={`${input} ${estimate ? "text-right" : ""}`} />
@@ -370,7 +365,6 @@ function EditRow({
   row,
   units,
   materials,
-  listId,
   list,
   purchase,
 }: {
@@ -378,31 +372,26 @@ function EditRow({
   row: SpecRow;
   units: string[];
   materials: Material[];
-  listId: string;
   list: RowList;
   purchase: { canMark: boolean } | null;
 }) {
   const material = findMaterial(materials, row.name);
   const known = Boolean(material);
-  if (list === "estimate") return <EstimateRow projectId={projectId} row={row} units={units} materials={materials} listId={listId} />;
+  if (list === "estimate") return <EstimateRow projectId={projectId} row={row} units={units} materials={materials} />;
   return (
     <div className={columns}>
-      <input
-        aria-label="Найменування"
-        list={listId}
-        autoComplete="off"
-        key={String(row.name)} defaultValue={row.name}
-        className={`${input} ${nameCell}`}
-        onBlur={(event) => {
-          const typed = event.target.value.trim();
-          if (!typed) {
-            event.target.value = row.name;
-            return;
-          }
-          const material = findMaterial(materials, typed);
-          const name = material?.name ?? typed;
-          event.target.value = name;
-          if (name !== row.name) updateSpecRow(projectId, row.id, material ? { name, unit: material.unit } : { name }, list);
+      <MaterialNameField
+        key={row.name}
+        value={row.name}
+        materials={materials}
+        label="Найменування"
+        className={nameCell}
+        onCommit={(text) => {
+          const typed = text.trim();
+          if (!typed) return;
+          const found = findMaterial(materials, typed);
+          const name = found?.name ?? typed;
+          if (name !== row.name) updateSpecRow(projectId, row.id, found ? { name, unit: found.unit } : { name }, list);
         }}
       />
       <input
@@ -459,33 +448,26 @@ function EstimateRow({
   row,
   units,
   materials,
-  listId,
 }: {
   projectId: string;
   row: SpecRow;
   units: string[];
   materials: Material[];
-  listId: string;
 }) {
   const material = findMaterial(materials, row.name);
   return (
     <div className={`${estimateColumns} border-t border-line pt-1.5`}>
-      <input
-        aria-label="Найменування"
-        list={listId}
-        autoComplete="off"
-        key={String(row.name)} defaultValue={row.name}
-        title={row.name}
-        className={`${input} ${estimateName}`}
-        onBlur={(event) => {
-          const typed = event.target.value.trim();
-          if (!typed) {
-            event.target.value = row.name;
-            return;
-          }
+      <MaterialNameField
+        key={row.name}
+        value={row.name}
+        materials={materials}
+        label="Найменування"
+        className={estimateName}
+        onCommit={(text) => {
+          const typed = text.trim();
+          if (!typed) return;
           const found = findMaterial(materials, typed);
           const name = found?.name ?? typed;
-          event.target.value = name;
           if (name !== row.name) updateSpecRow(projectId, row.id, found ? { name, unit: found.unit } : { name }, "estimate");
         }}
       />
