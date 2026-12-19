@@ -17,6 +17,7 @@ import { OrderBlank } from "./OrderBlank";
 import { OrderDetailsSection } from "./OrderDetailsSection";
 import { RefusalNote } from "./ProjectRefusal";
 import { IntakeActions } from "./IntakeActions";
+import { RemoveProjectButton } from "./RemoveProject";
 import { field as input, button } from "./ui";
 
 /** Картка-розділ усередині проекту. */
@@ -94,6 +95,7 @@ export function ProjectCard({ id }: { id: string }) {
               Друк бланка
             </button>
           )}
+          <RemoveProjectButton project={project} />
           </div>
         </div>
         {/* Мітки: строк, менеджер, позначки змін */}

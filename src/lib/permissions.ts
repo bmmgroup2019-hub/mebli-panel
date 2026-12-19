@@ -100,6 +100,8 @@ export const GUARDS: Record<string, Guard> = {
   removeClient: office,
   addProject: (data, user, _fields, kind) => office(data, user) && (kind === undefined || isKind(kind)),
 
+  // Видалення назовсім — лише адміністратор; менеджер позначає відмову.
+  removeProject: (data, user, id) => admin(data, user) && Boolean(projectOf(data, id)),
   updateProject: (data, user, id, fields) =>
     Boolean(fields) && typeof fields === "object" && Object.keys(fields).every((key) => PROJECT_FIELDS.has(key)) &&
     (!("details" in fields) || isDetails((fields as { details: unknown }).details)) &&

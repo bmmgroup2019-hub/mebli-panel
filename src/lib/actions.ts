@@ -244,6 +244,23 @@ export const updateProject = action("updateProject", function (id: string, field
   return true;
 });
 
+/**
+ * Видалити проект назовсім: з оплатами, кошторисом, специфікацією, етапами на «Тижні» і проблемами. Замовник лишається.
+ * Лише адміністратор (permissions.ts). Якщо клієнт передумав — це «Відмова», а не видалення.
+ */
+export const removeProject = action("removeProject", function (id: string) {
+  const current = read();
+  const project = current.projects.find((p) => p.id === id);
+  if (!project) return;
+  const label = projectLabel(project);
+  write({
+    ...current,
+    projects: current.projects.filter((p) => p.id !== id),
+    items: current.items.filter((item) => item.order !== label),
+    issues: current.issues.filter((issue) => issue.order !== label),
+  });
+});
+
 export const addPayment = action("addPayment", function (projectId: string, date: string, amount: number) {
   const current = read();
   const project = current.projects.find((p) => p.id === projectId);
