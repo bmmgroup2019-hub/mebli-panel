@@ -109,6 +109,17 @@ export function isFinished(data: WeekData, order: string) {
 }
 
 /**
+ * Чому замовлення не можна поставити на етап вручну; null — можна.
+ * Пройдений етап удруге не ставимо: замовлення пішло б по етапах ще раз.
+ */
+export function placeBlocked(data: WeekData, order: string, stage: StageId) {
+  if (isFinished(data, order)) return "замовлення вже завершене";
+  const status = stageStatus(data.items, order, stage);
+  if (status === "wip") return "замовлення вже стоїть на цьому етапі";
+  return status === "done" ? "цей етап замовлення вже пройшло" : null;
+}
+
+/**
  * Специфікація готова до закупки: зроблено всі етапи з позначкою «Специфікація» (у прикладі «Робочий проект»),
  * а виріб ще в роботі.
  */

@@ -5,7 +5,7 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import { addDays, formatShort, formatSpan, isoWeek, mondayOf, todayIso, formatDayMonth } from "@/lib/dates";
 import { projectLabel, type StageId, type Issue, type Person, type WeekData, type WorkItem } from "@/lib/model";
 import { addIssue, addItem, assignItem, completeItem, removeItem, startItem, reopenItem, toggleIssue, useCanManage, useCurrentUser, useIsAdmin, useSeesOffice, useWeekData } from "@/lib/week-store";
-import { assigneeOf, canReopen, blockedReason, issueTypeName, itemsOfWeek, isIntake } from "@/lib/rules";
+import { assigneeOf, canReopen, blockedReason, issueTypeName, itemsOfWeek, isIntake, placeBlocked } from "@/lib/rules";
 import { button } from "./ui";
 
 const field = "min-w-0 rounded-lg border border-line px-2.5 py-1.5 text-sm";
@@ -96,9 +96,9 @@ function Plan({ data }: { data: WeekData }) {
 }
 
 /** Підказки назв замовлень для полів «Замовлення». */
-function OrderDatalist({ projects }: { projects: WeekData["projects"] }) {
+function OrderDatalist({ projects, id = ORDER_LIST }: { projects: WeekData["projects"]; id?: string }) {
   return (
-    <datalist id={ORDER_LIST}>
+    <datalist id={id}>
       {/* Відмови на «Тиждень» не ставимо: спершу їх повертають у роботу. */}
       {projects.filter((project) => !project.refusal).map((project) => <option key={project.id} value={projectLabel(project)} />)}
     </datalist>
@@ -163,6 +163,9 @@ function StageColumn({
   staff: Person[];
 }) {
   const isAdmin = useIsAdmin();
+  const data = useWeekData();
+  const [refused, setRefused] = useState("");
+  const listId = `${ORDER_LIST}-${stage}`;
   const rows = (list: WorkItem[]) => (
     <ul className="grid grid-cols-1 gap-1.5">
       {list.map((item) => <WorkRow key={item.id} item={item} week={week} allItems={allItems} staff={staff} />)}
@@ -212,16 +215,22 @@ function StageColumn({
         <p className="text-sm text-ink-2">Замовлень немає</p>
       )}
 
-      {isAdmin && (
+      {isAdmin && data && (
         <form
           className="mt-auto grid grid-cols-[minmax(0,1fr)_auto] gap-1.5 border-t border-line pt-3 xl:grid-cols-1"
           onSubmit={(event) => {
             const { order } = takeForm(event);
-            if (order) addItem(order, stage, week);
+            if (!order) return;
+            const reason = placeBlocked(data, order, stage);
+            setRefused(reason ? `${order}: ${reason}.` : "");
+            if (!reason) addItem(order, stage, week);
           }}
         >
-          <input name="order" list={ORDER_LIST} aria-label={`Додати замовлення: ${label}`} placeholder="Назва замовлення" className={field} />
+          {/* Лише замовлення, які цього етапу ще не проходили й не завершені. */}
+          <OrderDatalist id={listId} projects={data.projects.filter((project) => !placeBlocked(data, projectLabel(project), stage))} />
+          <input name="order" list={listId} onChange={() => setRefused("")} aria-label={`Додати замовлення: ${label}`} placeholder="Назва замовлення" className={field} />
           <button type="submit" className={button}>Додати</button>
+          {refused && <p role="alert" className="col-span-full text-xs text-warning [overflow-wrap:anywhere]">{refused}</p>}
         </form>
       )}
     </div>

@@ -3,7 +3,7 @@
 // без мережі: де саме лежать дані, задає setActionTarget (браузер) або runAction (сервер).
 import { mondayOf, todayIso, formatDate } from "./dates";
 import { type ChangeNote, type Client, type Company, EMPTY_DETAILS, type Extra, type Material, type Person, type Pricing, type ProductKind, type Project, projectLabel, type PurchaseStatus, type RowList, type SpecGroup, type SpecRow, type Stage, type Subgroup, type StageId, type WeekData, type Work, type WorkItem } from "./model";
-import { assigneeOf, blockedReason, canRefuse, canReopen, estimateLocked, isFinished, isIntake, itemsOfWeek, nextProjectNumber } from "./rules";
+import { assigneeOf, blockedReason, canRefuse, canReopen, estimateLocked, isFinished, isIntake, itemsOfWeek, nextProjectNumber, placeBlocked } from "./rules";
 import { seed } from "./seed";
 import { newId, recordIds, replayIds, sameName } from "./util";
 import { keepFrozen } from "./prices";
@@ -148,7 +148,7 @@ export const addProject = action("addProject", function (
   write({ ...current, projects: [...current.projects, project] });
   // Новий проект одразу стає на прийом у поточному тижні.
   const first = current.stages[0];
-  if (first) addItem(projectLabel(project), first.id, mondayOf(todayIso()));
+  if (first) placeItem(projectLabel(project), first.id, mondayOf(todayIso()));
   return project.id;
 });
 
@@ -583,7 +583,13 @@ function defaultAssignee(current: WeekData, order: string, stage: StageId) {
   return current.people.some((person) => person.id === managerId && person.stages.includes(stage)) ? managerId! : null;
 }
 
+/** Поставити замовлення на етап вручну. Пройдений етап і завершене замовлення — ні (placeBlocked). */
 export const addItem = action("addItem", function (order: string, stage: StageId, week: string) {
+  if (!placeBlocked(read(), order, stage)) placeItem(order, stage, week);
+});
+
+/** Запис етапу без перевірки пройденого: нове замовлення й повернене після відмови стають на прийом. */
+function placeItem(order: string, stage: StageId, week: string) {
   const current = read();
   const duplicate = itemsOfWeek(current.items, week).some((i) => i.order === order && i.stage === stage);
   if (duplicate) return;
@@ -601,7 +607,7 @@ export const addItem = action("addItem", function (order: string, stage: StageId
     adminMarkedOn: null,
   };
   write({ ...current, items: [...current.items, item] });
-});
+}
 
 /** Інший виконавець ще не починав: позначка «в роботі» знімається. */
 export const assignItem = action("assignItem", function (id: string, assigneeId: string | null) {
@@ -772,7 +778,7 @@ export const returnProject = action("returnProject", function (id: string) {
   if (!project?.refusal || !canRefuse(user, project)) return;
   write({ ...current, projects: current.projects.map((p) => (p.id === id ? { ...p, refusal: null } : p)) });
   const first = current.stages[0];
-  if (first) addItem(projectLabel(project), first.id, mondayOf(todayIso()));
+  if (first) placeItem(projectLabel(project), first.id, mondayOf(todayIso()));
 });
 
 const reasonTaken = (name: string, exceptId?: string) =>
