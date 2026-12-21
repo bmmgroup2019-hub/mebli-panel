@@ -228,7 +228,7 @@ function StageColumn({
         >
           {/* Лише замовлення, які цього етапу ще не проходили й не завершені. */}
           <OrderDatalist id={listId} projects={data.projects.filter((project) => !placeBlocked(data, projectLabel(project), stage))} />
-          <input name="order" list={listId} onChange={() => setRefused("")} aria-label={`Додати замовлення: ${label}`} placeholder="Назва замовлення" className={field} />
+          <input name="order" autoComplete="off" list={listId} onChange={() => setRefused("")} aria-label={`Додати замовлення: ${label}`} placeholder="Назва замовлення" className={field} />
           <button type="submit" className={button}>Додати</button>
           {refused && <p role="alert" className="col-span-full text-xs text-warning [overflow-wrap:anywhere]">{refused}</p>}
         </form>
@@ -362,7 +362,7 @@ function IssuesSection({ issues }: { issues: Issue[] }) {
           if (text) addIssue(order, order ? typeId : null, text, author);
         }}
       >
-        <input name="order" list={ORDER_LIST} aria-label="Замовлення" placeholder="Замовлення або порожньо" className={field} />
+        <input name="order" autoComplete="off" list={ORDER_LIST} aria-label="Замовлення" placeholder="Замовлення або порожньо" className={field} />
         <TypeSelect />
         <input name="text" aria-label="Опис проблеми" placeholder="Що зависло або що треба вирішити" className={field} />
         <button type="submit" className={button}>Додати</button>
