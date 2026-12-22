@@ -6,7 +6,7 @@ import { dueLabel, formatShort, todayIso, formatDate } from "@/lib/dates";
 import { parseNumber, money } from "@/lib/materials";
 import { projectLabel, type Project } from "@/lib/model";
 import { addPayment, removePayment, useProjectAccess, updateProject, useCanManage, useCurrentUser, useIsAdmin, useWeekData } from "@/lib/week-store";
-import { clientOf, estimateLocked, isFinished, ownsStagePay, projectAccess, specAccess } from "@/lib/rules";
+import { advanceDate, clientOf, estimateLocked, isFinished, ownsStagePay, projectAccess, specAccess } from "@/lib/rules";
 import { ClientDialog } from "./ClientDialog";
 import { stageAccrual } from "@/lib/salary";
 import { AccrualDetails } from "./AccrualDetails";
@@ -45,6 +45,7 @@ export function ProjectCard({ id }: { id: string }) {
 
   const label = projectLabel(project);
   const finished = isFinished(data, label);
+  const advance = advanceDate(project);
   const access = projectAccess(data, user, project);
   const managerName = data.people.find((person) => person.id === project.managerId)?.name;
   const readOnlyNote =
@@ -98,7 +99,7 @@ export function ProjectCard({ id }: { id: string }) {
           <RemoveProjectButton project={project} />
           </div>
         </div>
-        {/* Мітки: строк, менеджер, позначки змін */}
+        {/* Мітки: строк, дати створення й авансу, менеджер, позначки змін */}
         <div className="flex flex-wrap gap-1.5 text-xs">
           {project.refusal ? (
             <span className="rounded-full bg-critical/15 px-2.5 py-1 text-critical">Відмова {formatDate(project.refusal.on)}</span>
@@ -111,6 +112,10 @@ export function ProjectCard({ id }: { id: string }) {
               {dueLabel(project.dueOn, todayIso())}
             </span>
           )}
+          {project.acceptedOn && (
+            <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2 tabular-nums">Створено {formatDate(project.acceptedOn)}</span>
+          )}
+          {advance && <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2 tabular-nums">Аванс {formatDate(advance)}</span>}
           {canManage && managerName && <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2">Менеджер: {managerName}</span>}
           {project.adminEditedOn && (
             <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2">

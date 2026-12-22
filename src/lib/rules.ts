@@ -102,6 +102,10 @@ export const nextProjectNumber = (projects: Project[]) =>
  */
 export const estimateLocked = (project: Project) => project.payments.length > 0;
 
+/** День авансу — найраніша оплата до завершення виробництва; порожньо — авансу немає або оплати приховані від працівника. */
+export const advanceDate = (project: Project) =>
+  project.payments.filter((p) => !p.final).map((p) => p.date).sort()[0] ?? "";
+
 /** Замовлення завершене, коли зроблено останній етап. */
 export function isFinished(data: WeekData, order: string) {
   const last = data.stages.at(-1);

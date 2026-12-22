@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useCanManage, useCurrentUser, useWeekData } from "@/lib/week-store";
-import { isFinished, refusalReasonName, specRole, stageStatus } from "@/lib/rules";
+import { advanceDate, isFinished, refusalReasonName, specRole, stageStatus } from "@/lib/rules";
 import { projectLabel, type Project } from "@/lib/model";
 import { NewProjectButton } from "./NewProjectButton";
 import { diffDays, monthLabel, todayIso, formatDate as dateLabel } from "@/lib/dates";
@@ -275,6 +275,8 @@ export function ProjectList() {
             const cost = project.clientPrice;
             const left = cost === null ? null : Math.round(cost - paid);
             const finishedProject = stages.get(project.id) === "finished";
+            // Одна дата на картці (рішення користувача 2026-12-22): до авансу — створення, після — аванс.
+            const advance = advanceDate(project);
             const paidShare = cost ? Math.min(1, paid / cost) : 0;
             // Замовлення на прийомі: скільки чекає рішення клієнта, і дії прийому під карткою.
             const onIntake = !project.refusal && stages.get(project.id) === first;
@@ -304,9 +306,14 @@ export function ProjectList() {
                   <span className="grid gap-1">
                     <span className="text-base font-semibold leading-snug group-hover:text-accent-ink">{project.product}</span>
                     <span className="truncate text-sm text-ink-2">
-                      {project.client} · {dateLabel(project.acceptedOn)}
+                      {project.client}
                       {managers.length > 1 && ` · ${managerName(project.managerId)}`}
                     </span>
+                    {(advance || project.acceptedOn) && (
+                      <span className="text-xs text-ink-2 tabular-nums">
+                        {advance ? `Аванс ${dateLabel(advance)}` : `Створено ${dateLabel(project.acceptedOn)}`}
+                      </span>
+                    )}
                     {waitingDays !== null && (
                       <span className={`text-xs ${waitingDays >= 21 ? "text-warning" : "text-ink-2"}`}>Чекає {waitingDays} дн.</span>
                     )}
