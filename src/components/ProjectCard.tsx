@@ -6,7 +6,7 @@ import { dueLabel, formatShort, todayIso, formatDate } from "@/lib/dates";
 import { parseNumber, money } from "@/lib/materials";
 import { projectLabel, type Project } from "@/lib/model";
 import { addPayment, removePayment, useProjectAccess, updateProject, useCanManage, useCurrentUser, useIsAdmin, useWeekData } from "@/lib/week-store";
-import { advanceDate, clientOf, estimateLocked, isFinished, ownsStagePay, projectAccess, specAccess } from "@/lib/rules";
+import { advanceDate, clientOf, estimateLocked, inQueue, isFinished, ownsStagePay, projectAccess, specAccess } from "@/lib/rules";
 import { ClientDialog } from "./ClientDialog";
 import { stageAccrual } from "@/lib/salary";
 import { AccrualDetails } from "./AccrualDetails";
@@ -54,7 +54,7 @@ export function ProjectCard({ id }: { id: string }) {
       : access.own
         ? finished
           ? "Виробництво завершено: змінює лише адміністратор."
-          : "Проект передано на наступний етап: змінює лише адміністратор."
+          : "Проект передано у виробництво: змінює лише адміністратор."
         : "Проект іншого менеджера: лише перегляд.";
 
   const tabs: { id: Tab; label: string; note?: string }[] = [
@@ -112,10 +112,11 @@ export function ProjectCard({ id }: { id: string }) {
               {dueLabel(project.dueOn, todayIso())}
             </span>
           )}
+          {inQueue(data, project) && <span className="rounded-full bg-accent-wash px-2.5 py-1 text-accent-ink">У черзі у виробництво</span>}
           {project.acceptedOn && (
-            <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2 tabular-nums">Створено {formatDate(project.acceptedOn)}</span>
+            <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2">Створено {formatDate(project.acceptedOn)}</span>
           )}
-          {advance && <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2 tabular-nums">Аванс {formatDate(advance)}</span>}
+          {advance && <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2">Аванс {formatDate(advance)}</span>}
           {canManage && managerName && <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2">Менеджер: {managerName}</span>}
           {project.adminEditedOn && (
             <span className="rounded-full bg-wash px-2.5 py-1 text-ink-2">

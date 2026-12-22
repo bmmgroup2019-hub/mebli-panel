@@ -3,7 +3,7 @@
 // без мережі: де саме лежать дані, задає setActionTarget (браузер) або runAction (сервер).
 import { mondayOf, todayIso, formatDate } from "./dates";
 import { type ChangeNote, type Client, type Company, EMPTY_DETAILS, type Extra, type Material, type Person, type Pricing, type ProductKind, type Project, projectLabel, type PurchaseStatus, type RowList, type SpecGroup, type SpecRow, type Stage, type Subgroup, type StageId, type WeekData, type Work, type WorkItem } from "./model";
-import { assigneeOf, blockedReason, canRefuse, canReopen, estimateLocked, isFinished, isIntake, itemsOfWeek, nextProjectNumber, placeBlocked } from "./rules";
+import { assigneeOf, blockedReason, canRefuse, canReopen, estimateLocked, isFinished, inQueue, isIntake, itemsOfWeek, nextProjectNumber, placeBlocked } from "./rules";
 import { seed } from "./seed";
 import { newId, recordIds, replayIds, sameName } from "./util";
 import { keepFrozen } from "./prices";
@@ -602,14 +602,23 @@ function defaultAssignee(current: WeekData, order: string, stage: StageId) {
 
 /** Поставити замовлення на етап вручну. Пройдений етап і завершене замовлення — ні (placeBlocked). */
 export const addItem = action("addItem", function (order: string, stage: StageId, week: string) {
-  if (!placeBlocked(read(), order, stage)) placeItem(order, stage, week);
+  const before = read();
+  if (placeBlocked(before, order, stage)) return;
+  const project = before.projects.find((p) => projectLabel(p) === order);
+  const queued = Boolean(project) && inQueue(before, project!);
+  const id = placeItem(order, stage, week);
+  if (!queued || !id) return;
+  // З черги: прийом посилається на новий запис, тож повернути на прийом можна, лише поки його не взяли в роботу.
+  const current = read();
+  const intake = current.items.filter((i) => i.order === order && isIntake(current, i.stage)).at(-1);
+  write({ ...current, items: current.items.map((i) => (i.id === intake?.id ? { ...i, nextId: id } : i)) });
 });
 
-/** Запис етапу без перевірки пройденого: нове замовлення й повернене після відмови стають на прийом. */
+/** Запис етапу без перевірки пройденого: нове замовлення й повернене після відмови стають на прийом. Повертає id запису або null. */
 function placeItem(order: string, stage: StageId, week: string) {
   const current = read();
   const duplicate = itemsOfWeek(current.items, week).some((i) => i.order === order && i.stage === stage);
-  if (duplicate) return;
+  if (duplicate) return null;
   const item: WorkItem = {
     id: newId(),
     order,
@@ -624,6 +633,7 @@ function placeItem(order: string, stage: StageId, week: string) {
     adminMarkedOn: null,
   };
   write({ ...current, items: [...current.items, item] });
+  return item.id;
 }
 
 /** Інший виконавець ще не починав: позначка «в роботі» знімається. */
@@ -694,12 +704,12 @@ function adminMark(current: WeekData, item: WorkItem) {
   return todayIso();
 }
 
-/** Етап зроблено: замовлення переходить на наступний етап у цьому самому тижні. */
+/** Етап зроблено: замовлення переходить на наступний етап у цьому самому тижні. Після прийому — у чергу (inQueue), без запису на «Тижні». */
 export const completeItem = action("completeItem", function (id: string, week: string) {
   const current = read();
   const item = current.items.find((i) => i.id === id);
   if (!item || blockedReason(current, item)) return;
-  const stage = nextStageOf(item.stage);
+  const stage = isIntake(current, item.stage) ? null : nextStageOf(item.stage);
   const waiting = current.items.some(
     (i) => i.order === item.order && i.stage === stage && i.doneWeek === null,
   );

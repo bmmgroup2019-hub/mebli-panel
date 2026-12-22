@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useCanManage, useCurrentUser, useWeekData } from "@/lib/week-store";
-import { advanceDate, isFinished, refusalReasonName, specRole, stageStatus } from "@/lib/rules";
+import { advanceDate, inQueue, isFinished, refusalReasonName, specRole, stageStatus } from "@/lib/rules";
 import { projectLabel, type Project } from "@/lib/model";
 import { NewProjectButton } from "./NewProjectButton";
 import { diffDays, monthLabel, todayIso, formatDate as dateLabel } from "@/lib/dates";
@@ -62,15 +62,16 @@ export function ProjectList() {
   const managerId = managerChoice ?? (user?.role === "manager" ? user.id : "");
   const managerName = (id: string) => data.people.find((person) => person.id === id)?.name ?? "—";
 
-  /** Де зараз проект: id етапу в роботі, "finished", "refused" (відмова) або "none" (ще не у виробництві). */
+  /** Де зараз проект: id етапу в роботі, "finished", "refused" (відмова), "queue" (черга у виробництво) або "none" (ще не у виробництві). */
   const stageOf = (project: Project) => {
     if (project.refusal) return "refused";
     const label = projectLabel(project);
     if (isFinished(data, label)) return "finished";
+    if (inQueue(data, project)) return "queue";
     return data.stages.find((s) => stageStatus(data.items, label, s.id) === "wip")?.id ?? "none";
   };
   const stageName = (id: string) =>
-    id === "finished" ? "Завершено" : id === "refused" ? "Відмова" : id === "none" ? "Ще не у виробництві" : (data.stages.find((s) => s.id === id)?.label ?? "—");
+    id === "finished" ? "Завершено" : id === "refused" ? "Відмова" : id === "queue" ? "У черзі" : id === "none" ? "Ще не у виробництві" : (data.stages.find((s) => s.id === id)?.label ?? "—");
   const stages = new Map(data.projects.map((project) => [project.id, stageOf(project)]));
   const hasNone = [...stages.values()].includes("none");
   const hasRefused = [...stages.values()].includes("refused");
@@ -157,7 +158,7 @@ export function ProjectList() {
           {view === "queue"
             ? "Прийом ще не завершено: свої проекти можна змінювати."
             : view === "passed"
-              ? "Передано на наступний етап: змінює лише адміністратор."
+              ? "Передано у виробництво: змінює лише адміністратор."
               : "Клієнт відмовився до авансу: проект лише для перегляду, повернути в роботу можна в картці."}
         </p>
       )}
@@ -214,6 +215,7 @@ export function ProjectList() {
                 {s.label}
               </option>
             ))}
+            <option value="queue">У черзі у виробництво</option>
             {hasNone && !managerTabs && <option value="none">Ще не у виробництві</option>}
             <option value="finished">Завершені</option>
             {hasRefused && !managerTabs && <option value="refused">Відмови</option>}
@@ -310,7 +312,7 @@ export function ProjectList() {
                       {managers.length > 1 && ` · ${managerName(project.managerId)}`}
                     </span>
                     {(advance || project.acceptedOn) && (
-                      <span className="text-xs text-ink-2 tabular-nums">
+                      <span className="text-xs text-ink-2">
                         {advance ? `Аванс ${dateLabel(advance)}` : `Створено ${dateLabel(project.acceptedOn)}`}
                       </span>
                     )}

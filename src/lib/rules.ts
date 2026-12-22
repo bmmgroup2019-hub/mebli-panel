@@ -137,6 +137,43 @@ export function specReady(data: WeekData, project: Project) {
   );
 }
 
+/**
+ * Черга у виробництво (рішення користувача 2026-12-22): прийом зроблено, а на жоден етап виробництва замовлення ще не поставлено.
+ * Окремо не зберігається — видно із записів етапів. На тиждень з черги ставить адміністратор.
+ */
+export function inQueue(data: WeekData, project: Project) {
+  const first = data.stages[0];
+  if (!first || project.refusal) return false;
+  const label = projectLabel(project);
+  return (
+    stageStatus(data.items, label, first.id) === "done" &&
+    !data.items.some((item) => item.order === label && item.stage !== first.id)
+  );
+}
+
+export type QueueRow = { project: Project; since: string };
+
+/** Черга за найближчою датою здачі (без дати — в кінці), далі за днем авансу. since — день, коли менеджер передав замовлення. */
+export function productionQueue(data: WeekData): QueueRow[] {
+  const passedOn = (project: Project) =>
+    data.items.filter((item) => item.order === projectLabel(project) && item.doneOn).map((item) => item.doneOn!).sort().at(-1) ?? "";
+  return data.projects
+    .filter((project) => inQueue(data, project))
+    .map((project) => ({ project, since: passedOn(project) }))
+    .sort(
+      (a, b) =>
+        (a.project.dueOn || "9999").localeCompare(b.project.dueOn || "9999") ||
+        (advanceDate(a.project) || a.since).localeCompare(advanceDate(b.project) || b.since),
+    );
+}
+
+/** Чи повернеться замовлення в чергу, якщо прибрати цей запис: він єдиний після прийому, і його ще не взяли в роботу. */
+export function canReturnToQueue(data: WeekData, item: WorkItem) {
+  if (isIntake(data, item.stage) || item.startedOn || item.doneWeek) return false;
+  const project = data.projects.find((p) => projectLabel(p) === item.order);
+  return Boolean(project) && inQueue({ ...data, items: data.items.filter((i) => i.id !== item.id) }, project!);
+}
+
 /** Перший етап — прийом і розрахунок: з нього менеджер починає замовлення. */
 export const isIntake = (data: Pick<WeekData, "stages">, stage: StageId) => stage === data.stages[0]?.id;
 

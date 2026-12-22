@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState, type CSSProperties, type FormEvent } from "react";
-import { addDays, formatShort, formatSpan, isoWeek, mondayOf, todayIso, formatDayMonth } from "@/lib/dates";
+import { addDays, diffDays, dueLabel, formatDate, formatShort, formatSpan, isoWeek, mondayOf, todayIso, formatDayMonth } from "@/lib/dates";
 import { projectLabel, type StageId, type Issue, type Person, type WeekData, type WorkItem } from "@/lib/model";
 import { addIssue, addItem, assignItem, completeItem, removeItem, startItem, reopenItem, toggleIssue, useCanManage, useCurrentUser, useIsAdmin, useSeesOffice, useWeekData } from "@/lib/week-store";
-import { assigneeOf, canReopen, blockedReason, issueTypeName, itemsOfWeek, isIntake, placeBlocked } from "@/lib/rules";
+import { advanceDate, assigneeOf, canReopen, canReturnToQueue, blockedReason, issueTypeName, itemsOfWeek, isIntake, placeBlocked, productionQueue } from "@/lib/rules";
 import { button } from "./ui";
 
 const field = "min-w-0 rounded-lg border border-line px-2.5 py-1.5 text-sm";
@@ -24,6 +24,7 @@ function Plan({ data }: { data: WeekData }) {
   const stages = data.stages.filter((stage) => !isIntake(data, stage.id));
   const items = itemsOfWeek(data.items, week).filter((item) => !isIntake(data, item.stage));
   const canManage = useCanManage();
+  const isAdmin = useIsAdmin();
   const intakeCount = data.items.filter((item) => isIntake(data, item.stage) && item.doneWeek === null).length;
   const doneCount = items.filter((i) => i.doneWeek === week).length;
   const navButton = "px-3 py-1.5 text-sm text-ink-2 hover:bg-wash hover:text-ink";
@@ -70,6 +71,8 @@ function Plan({ data }: { data: WeekData }) {
         </div>
       </header>
 
+      {isAdmin && <ProductionQueue data={data} thisWeek={thisWeek} />}
+
       {/*
         Усі етапи видно одразу, без прокрутки вбік (прохання користувача 2026-11-21):
         телефон — одна під одною, планшет — по дві, ноутбук — по три, ПК від 1280 px — усі в один ряд рівними колонками.
@@ -92,6 +95,81 @@ function Plan({ data }: { data: WeekData }) {
         ))}
       </section>
     </div>
+  );
+}
+
+/** Скільки днів до здачі вже вважаємо терміновим у черзі. */
+const URGENT_DAYS = 14;
+
+/**
+ * Черга у виробництво (рішення користувача 2026-12-22): замовлення з авансом, які менеджер передав,
+ * чекають тут, доки адміністратор не поставить їх на тиждень.
+ */
+function ProductionQueue({ data, thisWeek }: { data: WeekData; thisWeek: string }) {
+  const [placed, setPlaced] = useState("");
+  const queue = productionQueue(data);
+  const target = data.stages[1];
+  if (!target) return null;
+  const today = todayIso();
+  const nextWeek = addDays(thisWeek, 7);
+  // Незроблене на першому етапі виробництва: скільки вже заплановано.
+  const open = data.items.filter((item) => item.stage === target.id && item.doneWeek === null);
+  const now = open.filter((item) => item.week <= thisWeek).length;
+  const next = open.filter((item) => item.week === nextWeek).length;
+  const place = (order: string, week: string) => {
+    addItem(order, target.id, week);
+    setPlaced(`${order}: поставлено на тиждень ${isoWeek(week)}.`);
+  };
+
+  return (
+    <details open className="rounded-lg border border-line bg-surface">
+      <summary className="cursor-pointer p-3 text-sm font-semibold sm:px-4">
+        Черга у виробництво
+        <span className="ml-2 rounded-full bg-wash px-2 py-0.5 text-xs font-medium text-ink-2 tabular-nums">{queue.length}</span>
+      </summary>
+      <div className="grid gap-2 border-t border-line p-3 sm:px-4">
+        <p className="text-xs text-ink-2">
+          «{target.label}», не зроблено: на цей тиждень <span className="text-ink tabular-nums">{now}</span>, додано на наступний{" "}
+          <span className="text-ink tabular-nums">{next}</span>
+        </p>
+        <p role="status" className="text-xs text-success empty:hidden">{placed}</p>
+        {queue.length === 0 ? (
+          <p className="text-sm text-ink-2">Черга порожня.</p>
+        ) : (
+          <ul className="grid max-h-96 divide-y divide-line overflow-y-auto">
+            {queue.map(({ project, since }) => {
+              const order = projectLabel(project);
+              const days = project.dueOn ? diffDays(today, project.dueOn) : null;
+              const tone = days === null || days > URGENT_DAYS ? "text-ink-2" : days < 0 ? "text-critical" : "text-warning";
+              const advance = advanceDate(project);
+              return (
+                <li key={project.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 text-sm">
+                  <span className="grid min-w-0 gap-0.5">
+                    <Link href={`/projects/${project.id}`} className="font-medium [overflow-wrap:anywhere] hover:underline">
+                      №{project.number} {project.product}
+                    </Link>
+                    <span className="text-xs text-ink-2">
+                      {[project.client, advance && `аванс ${formatDate(advance)}`, since && `у черзі ${Math.max(0, diffDays(since, today))} дн.`]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                    <span className={`text-xs ${tone}`}>{dueLabel(project.dueOn, today)}</span>
+                  </span>
+                  <span className="flex flex-wrap gap-1.5">
+                    <button type="button" className={button} aria-label={`На цей тиждень: ${order}`} onClick={() => place(order, thisWeek)}>
+                      На цей тиждень
+                    </button>
+                    <button type="button" className={button} aria-label={`На наступний тиждень: ${order}`} onClick={() => place(order, nextWeek)}>
+                      На наступний
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -263,6 +341,7 @@ function WorkRow({
   const done = item.doneWeek === week;
   const doneLater = item.doneWeek !== null && item.doneWeek > week;
   const blocked = !done && data ? blockedReason(data, item) : null;
+  const toQueue = isAdmin && data ? canReturnToQueue(data, item) : false;
   const nextStarted = done && !canReopen(allItems, item);
   const locked = !mine || doneLater || Boolean(blocked) || nextStarted;
   const note = blocked && mine
@@ -312,6 +391,11 @@ function WorkRow({
             Взяти в роботу
           </button>
         )}
+        {toQueue && (
+          <button type="button" className="mt-1.5 block text-xs text-ink-2 underline hover:text-ink" onClick={() => removeItem(item.id)}>
+            Повернути в чергу
+          </button>
+        )}
         {item.adminMarkedOn && (
           <span className="block text-xs text-ink-2">Змінено адміністратором {formatDayMonth(item.adminMarkedOn)}</span>
         )}
@@ -327,7 +411,7 @@ function WorkRow({
           </select>
         )}
       </span>
-      {isAdmin && (
+      {isAdmin && !toQueue && (
         <button
           type="button"
           aria-label={`Прибрати: ${item.order}`}

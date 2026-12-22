@@ -6,7 +6,7 @@ import { addDays, diffDays, dueLabel, formatSpan, isoWeek, mondayOf, todayIso } 
 import { projectLabel, type Project, type Stage, type Issue, type WeekData, type WorkItem } from "@/lib/model";
 import { NewProjectButton } from "./NewProjectButton";
 import { useWeekData } from "@/lib/week-store";
-import { assigneeOf, isFinished, isIntake, issueTypeName, stageStatus } from "@/lib/rules";
+import { assigneeOf, inQueue, isFinished, isIntake, issueTypeName, stageStatus } from "@/lib/rules";
 
 /** «Головна»: лише огляд, без форм. */
 export function Home() {
@@ -65,6 +65,7 @@ export function Overview({ data, week }: { data: WeekData; week: string }) {
     const label = projectLabel(project);
     return !project.refusal && !rows.some((row) => row.order === label) && !intakeOrders.has(label) && !isFinished(data, label);
   });
+  const queued = waiting.filter((project) => inQueue(data, project));
   const unassigned = open.filter(hasNobody);
   const lastStage = data.stages.at(-1)?.id;
   const finished = data.items.filter((item) => item.stage === lastStage && item.doneWeek === week);
@@ -143,17 +144,8 @@ export function Overview({ data, week }: { data: WeekData; week: string }) {
           ) : (
             <p className="text-sm text-ink-2">{active ? "Таких проектів немає." : "Проектів у роботі немає."}</p>
           )}
-          {!active && waiting.length > 0 && (
-            <p className="text-sm text-ink-2">
-              Ще не у виробництві:{" "}
-              {waiting.map((project, index) => (
-                <span key={project.id}>
-                  {index > 0 && ", "}
-                  <Link href={`/projects/${project.id}`} className="underline">{projectLabel(project)}</Link>
-                </span>
-              ))}
-            </p>
-          )}
+          {!active && <ProjectLinks label="У черзі у виробництво" projects={queued} />}
+          {!active && <ProjectLinks label="Ще не у виробництві" projects={waiting.filter((project) => !queued.includes(project))} />}
         </section>
 
         <div className="grid gap-4">
@@ -162,6 +154,21 @@ export function Overview({ data, week }: { data: WeekData; week: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function ProjectLinks({ label, projects }: { label: string; projects: Project[] }) {
+  if (projects.length === 0) return null;
+  return (
+    <p className="text-sm text-ink-2">
+      {label}:{" "}
+      {projects.map((project, index) => (
+        <span key={project.id}>
+          {index > 0 && ", "}
+          <Link href={`/projects/${project.id}`} className="underline">{projectLabel(project)}</Link>
+        </span>
+      ))}
+    </p>
   );
 }
 
