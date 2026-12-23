@@ -8,7 +8,7 @@ import { projectLabel, type Project } from "@/lib/model";
 import { addPayment, removePayment, useProjectAccess, updateProject, useCanManage, useCurrentUser, useIsAdmin, useWeekData } from "@/lib/week-store";
 import { advanceDate, clientOf, estimateLocked, inQueue, isFinished, ownsStagePay, projectAccess, specAccess } from "@/lib/rules";
 import { ClientDialog } from "./ClientDialog";
-import { stageAccrual } from "@/lib/salary";
+import { projectCost, stageAccrual } from "@/lib/salary";
 import { AccrualDetails } from "./AccrualDetails";
 import { ProjectEstimate } from "./ProjectEstimate";
 import { ProjectProfit } from "./ProjectProfit";
@@ -99,6 +99,7 @@ export function ProjectCard({ id }: { id: string }) {
           <RemoveProjectButton project={project} />
           </div>
         </div>
+        {canManage && <HeaderCost project={project} />}
         {/* Мітки: строк, дати створення й авансу, менеджер, позначки змін */}
         <div className="flex flex-wrap gap-1.5 text-xs">
           {project.refusal ? (
@@ -167,6 +168,32 @@ export function ProjectCard({ id }: { id: string }) {
   );
 }
 
+/**
+ * Обидві вартості в шапці, щоб бачити їх на кожній вкладці; вписують суму для клієнта в «Кошторисі».
+ * Лише для адміністратора й менеджера. На друк не йде: специфікацію друкують для цеху.
+ */
+function HeaderCost({ project }: { project: Project }) {
+  const data = useWeekData();
+  if (!data) return null;
+  const cost = projectCost(data, project);
+  const price = project.clientPrice;
+  return (
+    <dl className="grid w-full grid-cols-2 gap-3 rounded-lg border border-line bg-surface px-4 py-3 sm:w-fit sm:gap-8 print:hidden">
+      <div className="min-w-0">
+        <dt className="text-xs font-medium text-ink-2">Загальна вартість</dt>
+        <dd className="mt-0.5 text-lg font-semibold tabular-nums sm:text-xl">{cost.total > 0 ? money(Math.round(cost.total)) : "—"}</dd>
+        {cost.unpriced > 0 && <dd className="text-xs text-critical">без ціни рядків: {cost.unpriced}</dd>}
+      </div>
+      <div className="min-w-0">
+        <dt className="text-xs font-medium text-ink-2">Для клієнта</dt>
+        <dd className={price === null ? "mt-1 text-sm text-ink-2" : "mt-0.5 text-lg font-semibold tabular-nums sm:text-xl"}>
+          {price === null ? "Не вписано" : money(Math.round(price))}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="grid min-w-0 gap-1 text-xs font-medium text-ink-2">
@@ -179,6 +206,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function MainFields({ project }: { project: Project }) {
   const data = useWeekData();
   const canManage = useProjectAccess(project).canEdit;
+  const seesMoney = useCanManage(); // адміністратор або менеджер, зокрема й у чужому чи переданому проекті
   const [clientDialog, setClientDialog] = useState<"edit" | "new" | null>(null);
   if (!data) return null;
   const client = clientOf(data, project);
@@ -206,6 +234,7 @@ function MainFields({ project }: { project: Project }) {
           {item("Дата прийому", project.acceptedOn && formatShort(project.acceptedOn))}
           {item("Дата здачі", project.dueOn && formatShort(project.dueOn))}
         </dl>
+        {seesMoney && <Advance project={project} />}
         <OrderDetailsSection project={project} canEdit={false} />
         <MyPay project={project} />
       </>
@@ -303,6 +332,8 @@ function MainFields({ project }: { project: Project }) {
         <dl className="grid grid-cols-2 gap-4 border-t border-line pt-3 text-sm">{contacts}</dl>
       </section>
 
+      <Advance project={project} />
+
       <OrderDetailsSection project={project} canEdit />
 
       {clientDialog === "edit" && client && <ClientDialog client={client} onClose={() => setClientDialog(null)} />}
@@ -343,19 +374,88 @@ function MyPay({ project }: { project: Project }) {
   );
 }
 
-function Finance({ project }: { project: Project }) {
-  const { canPay, own } = useProjectAccess(project);
+/** Оплати за датою: перша — аванс. */
+const sortedPayments = (project: Project) => [...project.payments].sort((a, b) => a.date.localeCompare(b.date));
+
+/** Сума оплати з «×», якщо її можна прибрати. */
+function PaymentSum({ project, payment }: { project: Project; payment: Project["payments"][number] }) {
+  const { canPay } = useProjectAccess(project);
   const data = useWeekData();
   const isAdmin = useIsAdmin();
   const finished = data ? isFinished(data, projectLabel(project)) : false;
   // Менеджер прибирає лише оплати свого періоду: до передачі — аванс, після завершення — доплати.
   // Аванс, внесений до передачі, після неї змінює лише адміністратор.
-  const canRemove = (payment: Project["payments"][number]) => isAdmin || (canPay && Boolean(payment.final) === finished);
+  const canRemove = isAdmin || (canPay && Boolean(payment.final) === finished);
+  return (
+    <span className="flex items-center gap-2 tabular-nums">
+      {money(payment.amount)}
+      {canRemove && (
+        <button
+          type="button"
+          aria-label={`Прибрати оплату ${money(payment.amount)}`}
+          className="px-1 text-ink-2 hover:text-ink"
+          onClick={() => removePayment(project.id, payment.id)}
+        >
+          ×
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** Аванс — на «Загальному», поруч з основними даними; подальші оплати — у «Розрахунках». */
+function Advance({ project }: { project: Project }) {
+  const { canPay } = useProjectAccess(project);
+  const advance = sortedPayments(project)[0];
+  return (
+    <section className={`grid gap-2 ${panel}`}>
+      <h2 className="text-xs font-medium text-ink-2">Аванс</h2>
+      {advance ? (
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span>Внесено {formatDate(advance.date)}</span>
+          <span className="font-semibold"><PaymentSum project={project} payment={advance} /></span>
+        </div>
+      ) : canPay ? (
+        <>
+          <PaymentForm project={project} label="авансу" />
+          <p className="text-xs text-ink-2">Після авансу кошторис і поверх закриваються для змін.</p>
+        </>
+      ) : (
+        <p className="text-sm">Не внесено</p>
+      )}
+    </section>
+  );
+}
+
+function PaymentForm({ project, label }: { project: Project; label: string }) {
+  return (
+    <form
+      className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const amount = Number(values.get("amount"));
+        const date = String(values.get("date") ?? "");
+        if (!date || !(amount > 0)) return;
+        addPayment(project.id, date, amount);
+        form.reset();
+      }}
+    >
+      <input name="date" type="date" aria-label={`Дата ${label}`} defaultValue={todayIso()} className={input} />
+      <input name="amount" type="number" min="1" aria-label={`Сума ${label}`} placeholder="Сума" className={input} />
+      <button type="submit" className={button}>Додати</button>
+    </form>
+  );
+}
+
+function Finance({ project }: { project: Project }) {
+  const { canPay, own } = useProjectAccess(project);
   const paid =project.payments.reduce((sum, payment) => sum + payment.amount, 0);
   // Клієнт платить вартість, яку вписав менеджер (не розрахункову).
   const price = project.clientPrice;
   const left = price === null ? null : price - paid;
-  const payments = [...project.payments].sort((a, b) => a.date.localeCompare(b.date));
+  const payments = sortedPayments(project);
 
   return (
     <section className="grid gap-3">
@@ -395,24 +495,12 @@ function Finance({ project }: { project: Project }) {
           {payments.map((payment, index) => (
             <li key={payment.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
               <span>{index === 0 ? "Аванс" : "Оплата"} · {formatShort(payment.date)}</span>
-              <span className="flex items-center gap-2 tabular-nums">
-                {money(payment.amount)}
-                {canRemove(payment) && (
-                  <button
-                    type="button"
-                    aria-label={`Прибрати оплату ${money(payment.amount)}`}
-                    className="px-1 text-ink-2 hover:text-ink"
-                    onClick={() => removePayment(project.id, payment.id)}
-                  >
-                    ×
-                  </button>
-                )}
-              </span>
+              <PaymentSum project={project} payment={payment} />
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-ink-2">Оплат ще немає.</p>
+        <p className="text-sm text-ink-2">Оплат ще немає.{canPay && " Аванс вносять у «Загальному»."}</p>
       )}
 
       {!canPay && (
@@ -420,25 +508,7 @@ function Finance({ project }: { project: Project }) {
           {own ? "Доплату можна внести, коли монтаж завершено." : "Оплати вносить менеджер проекту: аванс — до передачі у виробництво, доплату — після монтажу."}
         </p>
       )}
-      {canPay && (
-        <form
-          className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = event.currentTarget;
-            const values = new FormData(form);
-            const amount = Number(values.get("amount"));
-            const date = String(values.get("date") ?? "");
-            if (!date || !(amount > 0)) return;
-            addPayment(project.id, date, amount);
-            form.reset();
-          }}
-        >
-          <input name="date" type="date" aria-label="Дата оплати" defaultValue={todayIso()} className={input} />
-          <input name="amount" type="number" min="1" aria-label="Сума оплати" placeholder="Сума" className={input} />
-          <button type="submit" className={button}>Додати</button>
-        </form>
-      )}
+      {canPay && payments.length > 0 && <PaymentForm project={project} label="оплати" />}
     </section>
   );
 }
