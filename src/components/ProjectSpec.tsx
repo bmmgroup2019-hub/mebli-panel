@@ -24,8 +24,6 @@ const estimateColumns =
   "sm:grid-cols-[104px_64px_48px_112px_minmax(0,1fr)_28px] xl:grid-cols-[minmax(0,1fr)_104px_64px_48px_112px_minmax(0,0.3fr)_28px]";
 const estimateName = "col-span-5 sm:col-span-6 xl:col-span-1";
 const estimateNote = "order-last col-span-5 sm:order-none sm:col-span-1";
-/** Вибір одиниці у вузькому стовпці кошторису: без стрілки, щоб назва одиниці вміщалась. */
-const estimateUnit = `${input} appearance-none px-0.5! text-center text-xs!`;
 const estimateWide = "col-span-5 sm:col-span-6 xl:col-span-7";
 const moneyCell = "whitespace-nowrap text-right tabular-nums";
 
@@ -278,7 +276,10 @@ function GroupBlock({
   );
 }
 
-/** Рядок для нового матеріалу. Одиниця матеріалу з довідника — та, що в довіднику, без вибору; для іншого — вибір. */
+/**
+ * Рядок для нового матеріалу. Одиниця матеріалу з довідника — та, що в довіднику, без вибору.
+ * Для іншого: у кошторисі одиниці немає (її вказують, додаючи матеріал у довідник), у специфікації — вибір.
+ */
 function AddRow({
   project,
   group,
@@ -316,7 +317,7 @@ function AddRow({
           groupId: group.id,
           name: material ? materialLabel(materials, material) : name,
           quantity,
-          unit: material?.unit ?? String(values.get("unit") ?? units[0] ?? ""),
+          unit: material?.unit ?? String(values.get("unit") ?? ""),
           note: String(values.get("note") ?? "").trim() || undefined,
         }, list);
         form.reset();
@@ -336,10 +337,10 @@ function AddRow({
       />
       {estimate && <span className={`text-xs text-ink-2 sm:text-sm ${moneyCell}`}>{material ? unitPrice(material) : ""}</span>}
       <input name="quantity" onInput={(event) => event.currentTarget.setCustomValidity("")} inputMode="decimal" aria-label="Кількість" placeholder="К-сть" className={`${input} ${estimate ? "px-1.5! text-right" : ""}`} />
-      {material ? (
-        <span className={estimate ? "text-xs text-ink-2 sm:text-sm" : "self-center px-2 text-sm text-ink-2"}>{material.unit}</span>
+      {estimate || material ? (
+        <span className={estimate ? "text-xs text-ink-2 sm:text-sm" : "self-center px-2 text-sm text-ink-2"}>{material?.unit}</span>
       ) : (
-        <select name="unit" aria-label="Одиниця" className={estimate ? estimateUnit : input}>
+        <select name="unit" aria-label="Одиниця" className={input}>
           {units.map((unit) => <option key={unit}>{unit}</option>)}
         </select>
       )}
@@ -392,7 +393,7 @@ function EditRow({
 }) {
   const material = findMaterial(materials, row.name);
   const known = Boolean(material);
-  if (list === "estimate") return <EstimateRow projectId={projectId} row={row} units={units} materials={materials} />;
+  if (list === "estimate") return <EstimateRow projectId={projectId} row={row} materials={materials} />;
   return (
     <div className={columns}>
       <MaterialNameField
@@ -461,12 +462,10 @@ function EditRow({
 function EstimateRow({
   projectId,
   row,
-  units,
   materials,
 }: {
   projectId: string;
   row: SpecRow;
-  units: string[];
   materials: Material[];
 }) {
   const material = findMaterial(materials, row.name);
@@ -483,7 +482,7 @@ function EstimateRow({
           if (!typed || typed === row.name) return;
           const found = findMaterial(materials, typed);
           const name = found ? materialLabel(materials, found) : typed;
-          if (name !== row.name) updateSpecRow(projectId, row.id, found ? { name, unit: found.unit } : { name }, "estimate");
+          if (name !== row.name) updateSpecRow(projectId, row.id, { name, unit: found?.unit ?? "" }, "estimate");
         }}
       />
       <span className={`text-xs text-ink-2 sm:text-sm ${moneyCell}`}>{unitPrice(material)}</span>
@@ -494,18 +493,8 @@ function EstimateRow({
         className={`${input} px-1.5! text-right`}
         onBlur={(event) => updateSpecRow(projectId, row.id, { quantity: readQuantity(event.target, row.quantity) }, "estimate")}
       />
-      {material ? (
-        <span className="text-xs text-ink-2 sm:text-sm">{material.unit}</span>
-      ) : (
-        <select
-          aria-label={`Одиниця: ${row.name}`}
-          className={estimateUnit}
-          value={row.unit}
-          onChange={(event) => updateSpecRow(projectId, row.id, { unit: event.target.value }, "estimate")}
-        >
-          {[...new Set([...units, row.unit])].map((unit) => <option key={unit}>{unit}</option>)}
-        </select>
-      )}
+      {/* Одиниця — лише з довідника, тут її не вибирають. */}
+      <span className="text-xs text-ink-2 sm:text-sm">{material?.unit ?? row.unit}</span>
       <span className={`text-xs font-medium sm:text-sm ${moneyCell}`}>{rowSum(row, material)}</span>
       <input
         aria-label={`Примітка: ${row.name}`}
