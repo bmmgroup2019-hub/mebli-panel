@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { projectLabel, type Material, type Project, type PurchaseStatus, type SpecGroup, type SpecRow, type RowList } from "@/lib/model";
-import { bySubgroup, findMaterial, money, rowSubgroup, sectionTitle } from "@/lib/materials";
+import { bySubgroup, findMaterial, materialLabel, money, parseNumber, rowSubgroup, sectionTitle } from "@/lib/materials";
 import { frozenNote, pricedData, withCurrentPrices } from "@/lib/prices";
 import { projectCost } from "@/lib/salary";
 import { addSpecRow, refreshPrices, removeSpecRow, setPurchase, updateSpecRow, useProjectAccess, useSpecAccess, useWeekData } from "@/lib/week-store";
@@ -54,10 +54,12 @@ function RefreshPrices({ project }: { project: Project }) {
   );
 }
 
-/** Текст із кількості: порожнє поле або не число дає null. */
-function parseQuantity(value: string) {
-  const number = Number(value.replace(",", "."));
-  return value.trim() === "" || !Number.isFinite(number) || number < 0 ? null : number;
+/** Кількість із поля рядка: порожнє — без кількості; не число — лишається попередня, щоб рядок не випав із вартості. */
+function readQuantity(input: HTMLInputElement, previous: number | null) {
+  const quantity = parseNumber(input.value);
+  if (quantity !== null || input.value.trim() === "") return quantity;
+  input.value = String(previous ?? "");
+  return previous;
 }
 
 /**
@@ -121,7 +123,8 @@ export function ProjectSpec({ project, list = "spec" }: { project: Project; list
           project={project}
           group={group}
           units={data.units}
-          materials={pricedData(data, project).materials.filter((m) => m.groupId === group.id)}
+          // Закриті після авансу ціни стосуються лише кошторису, не специфікації.
+          materials={pricedData(data, estimate ? project : { ...project, estimate: [] }).materials.filter((m) => m.groupId === group.id)}
           rows={allRows.filter((row) => row.groupId === group.id)}
           subgroupOf={(row) => rowSubgroup(data.materials, row)}
           canEdit={canEdit}
@@ -297,10 +300,17 @@ function AddRow({
         const values = new FormData(form);
         const name = typed.trim();
         if (!name) return;
+        const quantityField = form.elements.namedItem("quantity") as HTMLInputElement;
+        const quantity = parseNumber(quantityField.value);
+        if (quantity === null && quantityField.value.trim() !== "") {
+          quantityField.setCustomValidity("Впишіть число, наприклад 5,6");
+          quantityField.reportValidity();
+          return;
+        }
         addSpecRow(project.id, {
           groupId: group.id,
-          name: material?.name ?? name,
-          quantity: parseQuantity(String(values.get("quantity") ?? "")),
+          name: material ? materialLabel(materials, material) : name,
+          quantity,
           unit: material?.unit ?? String(values.get("unit") ?? units[0] ?? ""),
           note: String(values.get("note") ?? "").trim() || undefined,
         }, list);
@@ -320,7 +330,7 @@ function AddRow({
         className={estimate ? estimateName : nameCell}
       />
       {estimate && <span className={`text-xs text-ink-2 sm:text-sm ${moneyCell}`}>{material ? unitPrice(material) : ""}</span>}
-      <input name="quantity" inputMode="decimal" aria-label="Кількість" placeholder="К-сть" className={`${input} ${estimate ? "text-right" : ""}`} />
+      <input name="quantity" onInput={(event) => event.currentTarget.setCustomValidity("")} inputMode="decimal" aria-label="Кількість" placeholder="К-сть" className={`${input} ${estimate ? "text-right" : ""}`} />
       {material ? (
         <span className={`text-sm text-ink-2 ${estimate ? "" : "self-center px-2"}`}>{material.unit}</span>
       ) : (
@@ -388,9 +398,9 @@ function EditRow({
         className={nameCell}
         onCommit={(text) => {
           const typed = text.trim();
-          if (!typed) return;
+          if (!typed || typed === row.name) return;
           const found = findMaterial(materials, typed);
-          const name = found?.name ?? typed;
+          const name = found ? materialLabel(materials, found) : typed;
           if (name !== row.name) updateSpecRow(projectId, row.id, found ? { name, unit: found.unit } : { name }, list);
         }}
       />
@@ -399,7 +409,7 @@ function EditRow({
         inputMode="decimal"
         key={String(row.quantity ?? "")} defaultValue={row.quantity ?? ""}
         className={input}
-        onBlur={(event) => updateSpecRow(projectId, row.id, { quantity: parseQuantity(event.target.value) }, list)}
+        onBlur={(event) => updateSpecRow(projectId, row.id, { quantity: readQuantity(event.target, row.quantity) }, list)}
       />
       {material ? (
         // Одиниця матеріалу з довідника — як у довіднику, вибирати не треба.
@@ -465,9 +475,9 @@ function EstimateRow({
         className={estimateName}
         onCommit={(text) => {
           const typed = text.trim();
-          if (!typed) return;
+          if (!typed || typed === row.name) return;
           const found = findMaterial(materials, typed);
-          const name = found?.name ?? typed;
+          const name = found ? materialLabel(materials, found) : typed;
           if (name !== row.name) updateSpecRow(projectId, row.id, found ? { name, unit: found.unit } : { name }, "estimate");
         }}
       />
@@ -477,7 +487,7 @@ function EstimateRow({
         inputMode="decimal"
         key={String(row.quantity ?? "")} defaultValue={row.quantity ?? ""}
         className={`${input} text-right`}
-        onBlur={(event) => updateSpecRow(projectId, row.id, { quantity: parseQuantity(event.target.value) }, "estimate")}
+        onBlur={(event) => updateSpecRow(projectId, row.id, { quantity: readQuantity(event.target, row.quantity) }, "estimate")}
       />
       {material ? (
         <span className="text-sm text-ink-2">{material.unit}</span>

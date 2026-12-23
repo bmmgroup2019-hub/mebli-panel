@@ -93,7 +93,7 @@ export function Purchases() {
   const all: Line[] = projects.flatMap((project) => {
     const canMark = projectAccess(data, user, project).canPurchase;
     return project.spec.map((row) => {
-      const material = findMaterial(data.materials, row.name);
+      const material = findMaterial(data.materials.filter((m) => m.groupId === row.groupId), row.name);
       const price = material?.price ?? null;
       return {
         project,

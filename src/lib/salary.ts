@@ -3,12 +3,12 @@
 import { projectLabel, type Project, type SpecRow, type WeekData, type WorkItem } from "./model";
 import { assigneeOf } from "./rules";
 import { pricedData } from "./prices";
-import { sameName as same } from "./util";
+import { findMaterial } from "./materials";
 
 
 /** Матеріал довідника для рядка: та сама група й назва. */
 export const materialOf = (data: WeekData, row: SpecRow) =>
-  data.materials.find((m) => m.groupId === row.groupId && same(m.name, row.name));
+  findMaterial(data.materials.filter((m) => m.groupId === row.groupId), row.name);
 
 export const projectOf = (data: WeekData, order: string): Project | undefined =>
   data.projects.find((project) => projectLabel(project) === order);

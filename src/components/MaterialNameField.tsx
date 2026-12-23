@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { type Material } from "@/lib/model";
-import { matches, money } from "@/lib/materials";
+import { isNamed, matches, materialLabel, money } from "@/lib/materials";
 import { field } from "./ui";
 
 /** Скільки підказок показувати: далі — уточнювати пошук. */
@@ -42,7 +42,8 @@ export function MaterialNameField({
   const cancelled = useRef(false); // Esc: вийти з поля без збереження
 
   const query = text.trim().toLowerCase();
-  const exact = materials.some((m) => m.name.toLowerCase() === query);
+  // Та сама назва у двох виробників — ще не вибір: підказки лишаються.
+  const exact = materials.filter((m) => isNamed(m, query)).length === 1;
   const found = query && !exact ? materials.filter((m) => matches(m, query)) : [];
   const shown = open ? found.slice(0, LIMIT) : [];
 
@@ -53,9 +54,10 @@ export function MaterialNameField({
     onChange?.(next);
   };
   const pick = (material: Material) => {
-    change(material.name);
+    const name = materialLabel(materials, material);
+    change(name);
     setOpen(false);
-    if (idle === "wrap") onCommit?.(material.name);
+    if (idle === "wrap") onCommit?.(name);
   };
 
   if (idle === "wrap" && !editing) {

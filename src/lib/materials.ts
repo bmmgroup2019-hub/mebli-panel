@@ -1,5 +1,6 @@
 // Допоміжне для довідника матеріалів: формати чисел, пошук.
 import { type Material, type SpecGroup, type Subgroup } from "./model";
+import { sameName } from "./util";
 
 export const money = (value: number) =>
   `${value.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} грн`;
@@ -30,9 +31,23 @@ export function rowsWord(count: number) {
   return "рядків";
 }
 
+const nameWithMaker = (m: Material) => `${m.name} (${m.maker || "без виробника"})`;
+
+/** Чи називає рядок цей матеріал: просто назвою або назвою з виробником у дужках. */
+export const isNamed = (material: Material, name: string) => sameName(material.name, name) || sameName(nameWithMaker(material), name);
+
 /** Матеріал довідника з такою назвою, без різниці у великих літерах. */
 export const findMaterial = (materials: Material[], name: string) =>
-  materials.find((m) => m.name.toLowerCase() === name.trim().toLowerCase());
+  materials.find((m) => sameName(m.name, name)) ?? materials.find((m) => isNamed(m, name));
+
+/**
+ * Назва для рядка кошторису чи специфікації. Якщо в групі є така сама назва іншого виробника —
+ * з виробником у дужках: рядок пам'ятає лише назву, і без нього взялася б ціна не того матеріалу.
+ */
+export const materialLabel = (materials: Material[], material: Material) =>
+  materials.some((m) => m.groupId === material.groupId && sameName(m.name, material.name) && !sameName(m.maker, material.maker))
+    ? nameWithMaker(material)
+    : material.name;
 
 /** Текст для пошуку: усі слова мають знайтися в назві або виробнику. */
 export function matches(material: Material, query: string) {
@@ -67,6 +82,5 @@ export const sectionTitle = (group: SpecGroup, subgroup: Subgroup | null) =>
 
 /** Підгрупа рядка кошторису чи специфікації — з матеріалу довідника за групою й назвою. */
 export function rowSubgroup(materials: Material[], row: { groupId: string; name: string }) {
-  const name = row.name.trim().toLowerCase();
-  return materials.find((m) => m.groupId === row.groupId && m.name.trim().toLowerCase() === name)?.subgroupId ?? null;
+  return findMaterial(materials.filter((m) => m.groupId === row.groupId), row.name)?.subgroupId ?? null;
 }

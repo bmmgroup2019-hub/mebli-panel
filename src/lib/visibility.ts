@@ -5,6 +5,7 @@
 //   лише своїх етапів, тож свою зарплату рахують самі, а чужу порахувати нема з чого.
 //   Менеджерові ставки всіх етапів потрібні для розрахункової вартості кошторису.
 // - Логіни інших людей — лише адміністратору.
+import { closedFrozen } from "./prices";
 import type { Person, PriceSnapshot, Pricing, Project, StagePay, WeekData } from "./model";
 
 const NO_PAY: StagePay = { kind: "none" };
@@ -29,7 +30,8 @@ export function visibleData(data: WeekData, user: Person): WeekData {
     Object.fromEntries(Object.entries(all).map(([stage, value]) => [stage, own.has(stage) ? value : NO_PAY]));
   const frozen = (snapshot: PriceSnapshot | null): PriceSnapshot | null =>
     snapshot && { ...snapshot, pay: pay(snapshot.pay), pricing: pricing(snapshot.pricing) };
-  const project = (p: Project): Project => ({ ...p, clientPrice: null, payments: [], changes: [], frozen: frozen(p.frozen) });
+  // Оплат працівник не отримує, тож закритість кошторису після авансу передаємо в самому знімку цін.
+  const project = (p: Project): Project => ({ ...p, clientPrice: null, payments: [], changes: [], frozen: frozen(closedFrozen(data, p)) });
 
   return {
     ...common,

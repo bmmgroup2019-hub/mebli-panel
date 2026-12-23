@@ -221,6 +221,8 @@ export const updateProject = action("updateProject", function (id: string, field
   const project = current.projects.find((p) => p.id === id);
   if (!project) return false;
   const next = { ...project, ...fields };
+  // Перша оплата закриває ціни: спершу фіксуємо ті, що є в довіднику саме зараз.
+  if (!estimateLocked(project) && estimateLocked(next)) next.frozen = keepFrozen(current, project);
   // Від поверху рахується заноска (зарплата монтажу), тож після авансу він закритий разом із кошторисом.
   if (estimateLocked(project)) next.floor = project.floor;
   // Адміністратор змінив чужий проект — це позначається.
