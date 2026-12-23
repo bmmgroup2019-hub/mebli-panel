@@ -18,11 +18,14 @@ const noteCell = "order-last col-span-3 sm:order-none sm:col-span-1";
 // Кошторис — таблицею: назва, ціна за одиницю, кількість (з одиницею), сума, примітка, «×».
 // Широкий екран — усе в один рядок. Середній — назва на всю ширину, під нею решта колонок.
 // Телефон — назва, під нею ціна, кількість і сума, примітка ще нижче.
+// Ширини сталі, не від вмісту: кожен рядок — окрема сітка, інакше стовпці сусідніх рядків не збігаються.
 const estimateColumns =
-  "grid grid-cols-[minmax(0,1fr)_56px_auto_minmax(0,1fr)_20px] items-center gap-1.5 " +
+  "grid grid-cols-[minmax(0,1fr)_52px_46px_minmax(0,1fr)_14px] items-center gap-1.5 " +
   "sm:grid-cols-[104px_64px_48px_112px_minmax(0,1fr)_28px] xl:grid-cols-[minmax(0,1fr)_104px_64px_48px_112px_minmax(0,0.3fr)_28px]";
 const estimateName = "col-span-5 sm:col-span-6 xl:col-span-1";
 const estimateNote = "order-last col-span-5 sm:order-none sm:col-span-1";
+/** Вибір одиниці у вузькому стовпці кошторису: без стрілки, щоб назва одиниці вміщалась. */
+const estimateUnit = `${input} appearance-none px-0.5! text-center text-xs!`;
 const estimateWide = "col-span-5 sm:col-span-6 xl:col-span-7";
 const moneyCell = "whitespace-nowrap text-right tabular-nums";
 
@@ -180,9 +183,9 @@ function GroupBlock({
               <tr>
                 {/* Однакові ширини колонок, щоб групи стояли рівно одна під одною. На телефоні примітка — під назвою. */}
                 <th className="hidden p-2 text-left font-normal sm:table-cell">Найменування</th>
-                <th className="w-24 p-2 text-right font-normal sm:w-28">Ціна за од.</th>
-                <th className="w-20 p-2 text-right font-normal sm:w-24">Кількість</th>
-                <th className="w-24 p-2 text-right font-normal sm:w-32">Сума</th>
+                <th className="w-22 p-2 text-right font-normal sm:w-28">Ціна за од.</th>
+                <th className="w-24 p-2 text-right font-normal sm:w-28">Кількість</th>
+                <th className="w-28 p-2 text-right font-normal sm:w-32">Сума</th>
                 <th className="hidden w-1/5 p-2 text-left font-normal sm:table-cell">Примітка</th>
               </tr>
             </thead>
@@ -201,7 +204,9 @@ function GroupBlock({
             <Fragment key={subgroup?.id ?? "rest"}>
             {sectionTitle(group, subgroup) && (
               <tr className="border-t border-line">
-                <td colSpan={6} className="px-2 pb-0.5 pt-2 text-xs font-medium text-accent-ink print:text-black">{sectionTitle(group, subgroup)}</td>
+                {/* Рівно стільки колонок, скільки в таблиці (на телефоні кошторису — 3): зайва зсуває решту. */}
+                <td colSpan={list === "spec" && purchase ? 4 : 3} className="px-2 pb-0.5 pt-2 text-xs font-medium text-accent-ink print:text-black">{sectionTitle(group, subgroup)}</td>
+                {list === "estimate" && <td colSpan={2} className="hidden sm:table-cell" />}
               </tr>
             )}
             {items.map((row) => (
@@ -215,7 +220,7 @@ function GroupBlock({
                   </td>
                 </tr>
               )}
-              <tr className={list === "estimate" ? "sm:border-t sm:border-line" : "border-t border-line first:border-t-0"}>
+              <tr className={list === "estimate" ? "text-xs sm:border-t sm:border-line sm:text-sm" : "border-t border-line first:border-t-0"}>
                 <td className={`p-2 align-top ${list === "estimate" ? "hidden sm:table-cell" : ""}`}>{row.name}</td>
                 {list === "estimate" && (
                   <td className={`whitespace-nowrap p-2 align-top text-ink-2 ${moneyCell}`}>
@@ -330,11 +335,11 @@ function AddRow({
         className={estimate ? estimateName : nameCell}
       />
       {estimate && <span className={`text-xs text-ink-2 sm:text-sm ${moneyCell}`}>{material ? unitPrice(material) : ""}</span>}
-      <input name="quantity" onInput={(event) => event.currentTarget.setCustomValidity("")} inputMode="decimal" aria-label="Кількість" placeholder="К-сть" className={`${input} ${estimate ? "text-right" : ""}`} />
+      <input name="quantity" onInput={(event) => event.currentTarget.setCustomValidity("")} inputMode="decimal" aria-label="Кількість" placeholder="К-сть" className={`${input} ${estimate ? "px-1.5! text-right" : ""}`} />
       {material ? (
-        <span className={`text-sm text-ink-2 ${estimate ? "" : "self-center px-2"}`}>{material.unit}</span>
+        <span className={estimate ? "text-xs text-ink-2 sm:text-sm" : "self-center px-2 text-sm text-ink-2"}>{material.unit}</span>
       ) : (
-        <select name="unit" aria-label="Одиниця" className={input}>
+        <select name="unit" aria-label="Одиниця" className={estimate ? estimateUnit : input}>
           {units.map((unit) => <option key={unit}>{unit}</option>)}
         </select>
       )}
@@ -486,22 +491,22 @@ function EstimateRow({
         aria-label={`Кількість: ${row.name}`}
         inputMode="decimal"
         key={String(row.quantity ?? "")} defaultValue={row.quantity ?? ""}
-        className={`${input} text-right`}
+        className={`${input} px-1.5! text-right`}
         onBlur={(event) => updateSpecRow(projectId, row.id, { quantity: readQuantity(event.target, row.quantity) }, "estimate")}
       />
       {material ? (
-        <span className="text-sm text-ink-2">{material.unit}</span>
+        <span className="text-xs text-ink-2 sm:text-sm">{material.unit}</span>
       ) : (
         <select
           aria-label={`Одиниця: ${row.name}`}
-          className={input}
+          className={estimateUnit}
           value={row.unit}
           onChange={(event) => updateSpecRow(projectId, row.id, { unit: event.target.value }, "estimate")}
         >
           {[...new Set([...units, row.unit])].map((unit) => <option key={unit}>{unit}</option>)}
         </select>
       )}
-      <span className={`text-sm font-medium ${moneyCell}`}>{rowSum(row, material)}</span>
+      <span className={`text-xs font-medium sm:text-sm ${moneyCell}`}>{rowSum(row, material)}</span>
       <input
         aria-label={`Примітка: ${row.name}`}
         key={String(row.note ?? "")} defaultValue={row.note ?? ""}
