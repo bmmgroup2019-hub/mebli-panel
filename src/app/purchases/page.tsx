@@ -9,7 +9,7 @@ export default function PurchasesPage() {
       <header>
         <h1 className="text-2xl font-semibold sm:text-3xl">Закупка</h1>
         <p className="text-sm text-ink-2">
-          Матеріали за специфікаціями проектів, де робочий проект готовий, а виріб ще в роботі. Прототип: дані вигадані.
+          Матеріали за специфікаціями проектів, де робочий проект готовий, а виріб ще в роботі.
         </p>
       </header>
       <Purchases />
