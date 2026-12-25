@@ -141,14 +141,14 @@ export function OrderBlank({ project, onBack }: { project: Project; onBack: () =
 
         {/* Аркуш 2 */}
         <section className="blank-sheet">
+          {/* Доставку й монтаж враховано у вартості, окремо клієнтові їх не показуємо (рішення користувача 2026-12-25). */}
           <Section number={4} title="Вартість та умови">
             <table className="blank-money">
               <tbody>
                 <Row no="4.1" label="Вартість виробу" value={price === null ? undefined : amount(price)} unit />
-                <Row no="4.2" label="Доставка та монтаж" unit />
-                <Row no="4.3" label="Передоплата" value={advance ? amount(advance) : undefined} unit />
-                <Row no="4.4" label="Залишок до оплати" value={price === null ? undefined : amount(Math.max(price - advance, 0))} unit total />
-                <Row no="4.5" label="Термін виготовлення" hint="орієнтовний" value={project.dueOn ? `до ${day(project.dueOn)}` : undefined} />
+                <Row no="4.2" label="Передоплата" value={advance ? amount(advance) : undefined} unit />
+                <Row no="4.3" label="Залишок до оплати" value={price === null ? undefined : amount(Math.max(price - advance, 0))} unit total />
+                <Row no="4.4" label="Термін виготовлення" hint="орієнтовний" value={project.dueOn ? `до ${day(project.dueOn)}` : undefined} />
               </tbody>
             </table>
           </Section>
